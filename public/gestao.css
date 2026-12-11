@@ -1,0 +1,66 @@
+.admin-page { --gestao-ink:#302421; --gestao-muted:#6b5751; --gestao-border:#e9ddd5; --gestao-surface:#fffdfa; --gestao-accent:#762f46; }
+.admin-page > main.shop-container { width:min(100% - 2.5rem,1440px); }
+.admin-page .admin-heading p { color:var(--gestao-muted); }
+.admin-page #panel:not([hidden]) { display:grid; grid-template-columns:216px minmax(0,1fr); gap:1.15rem 1.5rem; align-items:start; }
+.admin-page #panel > :not(.gestao-sidebar) { grid-column:2; min-width:0; }
+.admin-page #panel > #test-mode { grid-row:1; margin:0; padding:.55rem .8rem; }
+.admin-page #panel > .gestao-header { grid-row:2; }
+.admin-page #panel > section { grid-row:3; }
+.gestao-sidebar { grid-column:1; grid-row:1 / span 4; padding:.85rem; position:sticky; top:1rem; border:1px solid var(--gestao-border); border-radius:14px; background:var(--gestao-surface); display:grid; gap:1rem; }
+.gestao-menu { display:grid; gap:.2rem; }
+.gestao-menu p { font-size:.71rem; font-weight:700; color:var(--gestao-muted); letter-spacing:.075em; text-transform:uppercase; margin:.25rem .6rem .35rem; }
+.gestao-tab { appearance:none; display:flex; align-items:center; gap:.55rem; font:inherit; font-size:.86rem; text-align:left; padding:.65rem .55rem; width:100%; border:1px solid transparent; border-radius:9px; background:transparent; color:var(--gestao-ink); cursor:pointer; }
+.gestao-tab svg,.gestao-settings svg { width:1.13rem; height:1.13rem; flex:none; }
+.gestao-tab:hover { background:#f6eeea; }
+.gestao-tab[aria-current="page"] { background:#f0e0e7; border-color:#ead4df; color:#68283d; font-weight:700; }
+.gestao-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.8rem; padding:0 0 .85rem; border-bottom:1px solid var(--gestao-border); }
+.gestao-header h2 { font-size:clamp(1.55rem,2.75vw,2.2rem); }
+.gestao-header p { margin:.25rem 0 0; color:var(--gestao-muted); }
+.gestao-header-actions,.gestao-tools,.gestao-period { display:flex; gap:.55rem; align-items:end; flex-wrap:wrap; }
+.gestao-header-actions .shop-button { white-space:nowrap; }
+.gestao-settings { position:relative; }
+.gestao-settings summary { display:flex; gap:.4rem; align-items:center; padding:.57rem .7rem; min-height:42px; border:1px solid #e0d1c7; background:#fffaf5; color:#4a3029; border-radius:8px; cursor:pointer; list-style:none; font-size:.88rem; }
+.gestao-settings summary::-webkit-details-marker { display:none; }
+.gestao-settings > div { position:absolute; z-index:4; right:0; top:calc(100% + .3rem); min-width:12rem; padding:.35rem; border:1px solid var(--gestao-border); background:var(--gestao-surface); box-shadow:0 8px 24px #4d2c2322; border-radius:9px; }
+.gestao-settings button { display:block; width:100%; text-align:left; font:inherit; font-size:.88rem; background:none; color:var(--gestao-ink); border:0; padding:.54rem .6rem; cursor:pointer; border-radius:5px; }
+.gestao-settings button:hover { background:#f0e0e7; }
+.gestao-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; }
+.gestao-metric { padding:.85rem .9rem; display:grid; gap:.23rem; align-content:start; min-height:115px; border:1px solid var(--gestao-border); border-left:4px solid var(--tone,#945977); border-radius:12px; background:var(--gestao-surface); }
+.gestao-metric svg { color:var(--tone,#945977); width:20px; height:20px; }
+.gestao-metric span { font-size:.83rem; color:var(--gestao-muted); }
+.gestao-metric strong { font-size:clamp(1.15rem,2.2vw,1.72rem); font-variant-numeric:tabular-nums; line-height:1.2; overflow-wrap:anywhere; }
+.tone-rose { --tone:#9d3b5a; } .tone-gold { --tone:#985c25; } .tone-green { --tone:#42734d; } .tone-blue { --tone:#4b6583; }
+.gestao-overview { display:grid; grid-template-columns:2fr 1fr; gap:.8rem; }
+.gestao-overview h3 { margin:0 0 .45rem; font-size:1rem; }
+.gestao-overview button { display:flex; justify-content:space-between; gap:.4rem; width:100%; padding:.65rem 0; background:transparent; color:var(--gestao-ink); border:0; border-top:1px solid var(--gestao-border); font:inherit; text-align:left; cursor:pointer; }
+.gestao-overview button:hover { color:var(--gestao-accent); }
+.gestao-attention > strong { font-size:2rem; color:#98522d; } .gestao-attention p { margin:.12rem 0; color:var(--gestao-muted); }
+.gestao-table { max-width:100%; overflow:auto; border:1px solid var(--gestao-border); border-radius:11px; background:var(--gestao-surface); }
+.gestao-table table { border-collapse:collapse; width:100%; min-width:560px; font-size:.87rem; }
+.gestao-table th,.gestao-table td { padding:.6rem .7rem; text-align:left; border-bottom:1px solid var(--gestao-border); vertical-align:middle; }
+.gestao-table th { background:#f2e9e3; color:#593f39; } .gestao-table tr:last-child td { border-bottom:0; }
+.gestao-table td .shop-button { min-height:35px; padding:.35rem .6rem; margin:.14rem 0; }
+.gestao-low { display:block; font-size:.75rem; color:#8a4825; margin-top:.18rem; }
+.gestao-period label { min-width:0; max-width:100%; }
+.gestao-period input,.gestao-period select { min-height:42px; }
+.gestao-tools { justify-content:space-between; }
+.gestao-order-actions { justify-content:flex-end; }
+.gestao-order-actions:has(#new-order[hidden]) { display:none; }
+.gestao-dialog > .shop-row { margin-bottom:.8rem; }
+.admin-page :is(.shop-pill.pending,.shop-pill.awaiting,.shop-pill.processing,.shop-pill.rejected) { background:#f3e1e4; color:#792b42; }
+.admin-page :is(.shop-pill.preparing,.shop-pill.new) { background:#fbecd4; color:#674016; }
+.admin-page :is(.shop-pill.ready,.shop-pill.out,.shop-pill.done,.shop-pill.approved) { background:#e2eee3; color:#305a3d; }
+@media (max-width:1000px) { .gestao-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:800px) {
+  .admin-page > main.shop-container { width:calc(100% - 1.3rem); }
+  .admin-page #panel:not([hidden]) { grid-template-columns:minmax(0,1fr); gap:.9rem; }
+  .admin-page #panel > :not(.gestao-sidebar) { grid-column:1; }
+  .admin-page #panel > #test-mode { grid-row:1; }
+  .admin-page #panel > .gestao-sidebar { grid-row:2; position:static; display:flex; gap:.8rem; overflow-x:auto; padding:.55rem; }
+  .gestao-menu { display:flex; flex:none; gap:.25rem; }
+  .gestao-menu p { display:none; }
+  .gestao-tab { flex:none; width:auto; white-space:nowrap; }
+  .admin-page #panel > .gestao-header { grid-row:3; }
+  .admin-page #panel > section { grid-row:4; }
+}
+@media (max-width:460px) { .gestao-overview { grid-template-columns:1fr; } .gestao-header-actions .shop-button,.gestao-settings summary { font-size:.79rem; padding-inline:.48rem; } }

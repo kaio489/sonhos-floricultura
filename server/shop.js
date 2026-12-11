@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { fileURLToPath } from 'node:url';
+import { canUse, management, managementActions, staffPassword } from './management.js';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 pg.types.setTypeParser(1082, value => value);
@@ -434,15 +435,28 @@ async function adminLogin(req, res, body) {
      resets_at=case when limits.resets_at < now() then excluded.resets_at else limits.resets_at end returning attempts`, [scope]
   );
   if (limit.attempts > 12) fail(429, 'Muitas tentativas. Aguarde alguns minutos.');
-  const login = await supabase('editor', { p: { action: 'login', username, password } });
-  if (login?.error || !login?.token) fail(401, 'Usuário ou senha inválidos.');
+  const { rows: [staff] } = await query(`select id,password_hash,enabled from ${schema}.staff_accounts where username=$1`,
+    [username.toLowerCase()]);
+  let editorToken = null;
+  if (staff) {
+    if (!staff.enabled || !await staffPassword(password, staff.password_hash)) fail(401, 'Usuário ou senha inválidos.');
+  } else {
+    const login = await supabase('editor', { p: { action: 'login', username, password } });
+    if (login?.error || !login?.token) fail(401, 'Usuário ou senha inválidos.');
+    editorToken = login.token;
+  }
   const session = randomBytes(32).toString('hex');
   await transaction(async connection => {
     await connection.query(`delete from ${schema}.admin_sessions where expires_at < now()`);
     await connection.query(`delete from ${schema}.admin_login_limits where resets_at < now() or scope=$1`, [scope]);
+    if (staff) {
+      const found = await connection.query(`select id from ${schema}.staff_accounts
+        where id=$1 and enabled and password_hash=$2 and username=$3 for update`, [staff.id,staff.password_hash,username.toLowerCase()]);
+      if (!found.rowCount) fail(401, 'Usuário ou senha inválidos.');
+    }
     await connection.query(
-      `insert into ${schema}.admin_sessions (token_hash,username,expires_at,editor_token) values ($1,$2,now()+interval '8 hours',$3)`,
-      [sessionHash(session), username, login.token]
+      `insert into ${schema}.admin_sessions (token_hash,username,expires_at,editor_token,staff_id) values ($1,$2,now()+interval '8 hours',$3,$4)`,
+      [sessionHash(session), username, editorToken, staff?.id ?? null]
     );
   });
   setCookie(res, session, 28800);
@@ -452,32 +466,45 @@ async function requireAdmin(req) {
   const session = cookie(req);
   if (!session) fail(401, 'Entre no painel para continuar.');
   const { rows: [user] } = await query(
-    `select username,editor_token from ${schema}.admin_sessions where token_hash=$1 and expires_at > now()`, [sessionHash(session)]
+    `select a.username,a.editor_token, coalesce(u.role,'owner') as role from ${schema}.admin_sessions a
+      left join ${schema}.staff_accounts u on u.id=a.staff_id where a.token_hash=$1 and a.expires_at > now()
+      and (a.staff_id is null or u.enabled)`, [sessionHash(session)]
   );
   if (!user) fail(401, 'Sua sessão expirou. Entre novamente.');
   return user;
 }
 
 const fulfillmentLabels = {
-  new: 'Novo pedido', preparing: 'Em preparo', ready: 'Pronto para retirada',
+  new: 'Novo pedido', preparing: 'Em preparo', ready: 'Pronto para entrega ou retirada',
   out: 'Saiu para entrega', done: 'Concluído', cancelled: 'Cancelado'
 };
 const operationalFields = `id, items, customer, mode, due_date, period, subtotal_cents, delivery_cents,
   total_cents, payment_method, payment_status, fulfillment_status, payment_id, created_at, updated_at, channel, archived_at, admin_revision`;
 
-async function dashboard(body) {
-  const payment = Object.hasOwn(paymentLabels, body.payment) ? body.payment : '';
+async function dashboard(body, admin) {
+  const queue = admin.role === 'production' || admin.role === 'delivery' ? admin.role :
+    ['sales', 'history', 'production', 'delivery'].includes(body.queue) ? body.queue : '';
+  const payment = body.payment === 'pending-group' || Object.hasOwn(paymentLabels, body.payment) ? body.payment : '';
   const fulfillment = Object.hasOwn(fulfillmentLabels, body.fulfillment) ? body.fulfillment : '';
   const receiving = ['delivery', 'pickup'].includes(body.mode) ? body.mode : '';
   const search = text(body.search, 85);
   const offset = Math.max(0, Math.min(50000, Math.trunc(Number(body.offset) || 0)));
   const [list, events, unread, totals] = await Promise.all([
     query(`select ${operationalFields} from ${schema}.orders where provider_mode=$1 and
-      ($2='' or payment_status=$2) and ($3='' or fulfillment_status=$3) and ($4='' or mode=$4) and
-      (archived_at is not null)=$7 and
-      ($5='' or id::text ilike $5||'%' or position(lower($5) in lower(customer->>'name'))>0 or
-       position($5 in customer->>'phone')>0) order by created_at desc, id desc limit 31 offset $6`,
-    [mode, payment, fulfillment, receiving, search, offset, body.archived === 'yes']),
+      ($2='' or payment_status=$2 or ($2='pending-group' and payment_status in ('awaiting','processing','pending','in_process','authorized')))
+      and ($3='' or fulfillment_status=$3) and ($4='' or mode=$4) and
+      (case $8::text
+        when 'sales' then archived_at is null and fulfillment_status not in ('done','cancelled')
+        when 'history' then fulfillment_status in ('done','cancelled')
+        when 'production' then archived_at is null and payment_status='approved' and fulfillment_status in ('new','preparing')
+        when 'delivery' then archived_at is null and fulfillment_status in ('ready','out')
+        else true end)
+      and ($7='' or (archived_at is not null)=($7='yes'))
+      and ($5='' or id::text ilike $5||'%' or position(lower($5) in lower(customer->>'name'))>0 or
+       position($5 in customer->>'phone')>0)
+      order by case when $8 in ('production','delivery') then due_date end,
+        case when $8 in ('production','delivery') then (period='tarde')::int end, created_at desc, id desc limit 31 offset $6`,
+    [mode, payment, fulfillment, receiving, search, offset, body.archived === 'yes' ? 'yes' : queue === 'history' && body.archived !== 'no' ? '' : 'no', queue]),
     query(`select e.id, e.order_id, e.label, e.seen, e.created_at from ${schema}.events e
       join ${schema}.orders o on o.id=e.order_id where o.provider_mode=$1 order by e.id desc limit 30`, [mode]),
     query(`select count(*)::integer as amount from ${schema}.events e join ${schema}.orders o on o.id=e.order_id
@@ -487,11 +514,15 @@ async function dashboard(body) {
         and fulfillment_status<>'cancelled')::integer as waiting,
       count(*) filter (where fulfillment_status in ('preparing','out','ready'))::integer as active,
       count(*) filter (where fulfillment_status='done')::integer as done
+      ,count(*) filter (where payment_status='approved' and fulfillment_status in ('new','preparing'))::integer as production
+      ,count(*) filter (where fulfillment_status in ('ready','out'))::integer as delivery
+      ,count(*) filter (where due_date < (current_timestamp at time zone 'America/Sao_Paulo')::date
+        and fulfillment_status not in ('done','cancelled'))::integer as overdue
       from ${schema}.orders where provider_mode=$1 and archived_at is null`, [mode])
   ]);
   return {
     orders: list.rows.slice(0, 30), more: list.rows.length > 30, events: events.rows,
-    unread: unread.rows[0].amount, counters: totals.rows[0], mode
+    unread: unread.rows[0].amount, counters: totals.rows[0], mode, role:admin.role
   };
 }
 
@@ -507,7 +538,7 @@ function nextStatuses(order) {
   }
   if (order.payment_status !== 'approved') return [];
   const flow = {
-    new: 'preparing', preparing: order.mode === 'delivery' ? 'out' : 'ready', ready: 'done', out: 'done'
+    new: 'preparing', preparing: 'ready', ready: order.mode === 'delivery' ? 'out' : 'done', out: 'done'
   };
   const next = flow[order.fulfillment_status];
   return next ? [next] : [];
@@ -527,7 +558,8 @@ async function transition(body, admin) {
   });
 }
 
-const writeActions = new Set(['products', 'save-product', 'archive-product', 'save-info', 'start-whatsapp', 'create-manual', 'edit-order', 'archive-order', 'mark-paid', 'delete-zone', 'quote', 'start', 'pay', 'track', 'login', 'logout', 'dashboard', 'history', 'transition', 'seen', 'zones', 'save-zone', 'payment-settings', 'save-payment-settings', 'check-payment-settings', 'webhook']);
+const operations = management({ query, transaction, fail, mode, publishedCatalog });
+const writeActions = new Set([...managementActions,'products', 'save-product', 'archive-product', 'save-info', 'start-whatsapp', 'create-manual', 'edit-order', 'archive-order', 'mark-paid', 'delete-zone', 'quote', 'start', 'pay', 'track', 'login', 'logout', 'dashboard', 'history', 'transition', 'seen', 'zones', 'save-zone', 'payment-settings', 'save-payment-settings', 'check-payment-settings', 'webhook']);
 function readBody(req, max = 20000) {
   const size = Number(req.headers['content-length'] || 0);
   if (size > max) fail(413, 'Os dados enviados excedem o tamanho permitido.');
@@ -564,6 +596,7 @@ export default async function handler(req, res) {
     }
     if (action === 'save-product') {
       const admin = await requireAdmin(req);
+      if (admin.role !== 'owner') fail(403, 'Sua função não permite editar o catálogo.');
       return res.status(200).json(await saveProduct(readBody(req, 490000), admin));
     }
     const body = readBody(req);
@@ -576,6 +609,8 @@ export default async function handler(req, res) {
       case 'login': return res.status(200).json(await adminLogin(req, res, body));
     }
     const admin = await requireAdmin(req);
+    if (!canUse(admin.role, action, body)) fail(403, 'Sua função não permite esta ação.');
+    if (Object.hasOwn(operations, action)) return res.status(200).json(await operations[action](body, admin));
     switch (action) {
       case 'logout':
         await query(`delete from ${schema}.admin_sessions where token_hash=$1`, [sessionHash(cookie(req))]);
@@ -596,7 +631,7 @@ export default async function handler(req, res) {
       case 'payment-settings': return res.status(200).json(settingsSummary(await paymentSettings()));
       case 'save-payment-settings': return res.status(200).json(await saveSettings(body));
       case 'check-payment-settings': return res.status(200).json(await verifyAccess(await paymentSettings()));
-      case 'dashboard': return res.status(200).json(await dashboard(body));
+      case 'dashboard': return res.status(200).json(await dashboard(body, admin));
       case 'history': return res.status(200).json(await orderHistory(body));
       case 'transition': return res.status(200).json(await transition(body, admin));
       case 'seen':

@@ -1,5 +1,5 @@
 {
-  "outputDirectory": "public",
+  "outputDirectory": ".site-build",
   "cleanUrls": true,
   "functions": {
     "api/shop.js": {
@@ -79,5 +79,6 @@
       "source": "/admin",
       "destination": "/"
     }
-  ]
+  ],
+  "buildCommand": "node scripts/build-panel.mjs"
 }

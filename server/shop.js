@@ -1,0 +1,560 @@
+import pg from 'pg';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+
+pg.types.setTypeParser(1082, value => value);
+const schema = 'sonhos_shop';
+const mode = process.env.MP_MODE === 'live' ? 'live' : 'test';
+const live = mode === 'live';
+const site = process.env.SITE_URL?.replace(/\/$/, '');
+const hash = value => createHash('sha256').update(value).digest('hex');
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const tokenFormat = /^[a-f0-9]{64}$/;
+const digits = value => String(value ?? '').replace(/\D/g, '');
+const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+const zoneKey = value => text(value, 100).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ');
+const money = value => Math.round(Number(value) * 100);
+
+let pool;
+const db = () => {
+  if (!process.env.SUPABASE_DB_URL) fail(503, 'O banco de pedidos ainda não foi configurado.');
+  return pool ??= new pg.Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 2, connectionTimeoutMillis: 4500, idleTimeoutMillis: 9000 });
+};
+const query = (statement, values = []) => db().query(statement, values);
+async function transaction(work) {
+  const connection = await db().connect();
+  try {
+    await connection.query('begin');
+    const result = await work(connection);
+    await connection.query('commit');
+    return result;
+  } catch (error) {
+    await connection.query('rollback');
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
+class RequestError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+function fail(status, message) { throw new RequestError(status, message); }
+function settingsKey() {
+  const material = process.env.MP_SETTINGS_KEY;
+  if (!material || material.length < 32) fail(503, 'Configure MP_SETTINGS_KEY no servidor para salvar as credenciais pelo painel.');
+  return createHash('sha256').update('sonhos/mercado-pago/config/v1:' + material).digest();
+}
+function seal(value) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', settingsKey(), iv);
+  cipher.setAAD(Buffer.from('sonhos-mercado-pago:' + mode));
+  return Buffer.concat([iv, cipher.update(JSON.stringify(value), 'utf8'), cipher.final(), cipher.getAuthTag()]).toString('base64');
+}
+function unseal(encoded) {
+  const data = Buffer.from(encoded, 'base64');
+  const decipher = createDecipheriv('aes-256-gcm', settingsKey(), data.subarray(0, 12));
+  decipher.setAAD(Buffer.from('sonhos-mercado-pago:' + mode));
+  decipher.setAuthTag(data.subarray(-16));
+  return JSON.parse(Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]).toString('utf8'));
+}
+async function paymentSettings() {
+  const { rows: [saved] } = await query(`select encrypted, activate from ${schema}.payment_settings where provider_mode=$1`, [mode]);
+  if (saved) return { ...unseal(saved.encrypted), activate: saved.activate, source: 'panel' };
+  return {
+    publicKey: process.env.MP_PUBLIC_KEY || '', accessToken: process.env.MP_ACCESS_TOKEN || '',
+    webhookSecret: process.env.MP_WEBHOOK_SECRET || '', activate: true, source: 'environment'
+  };
+}
+function enabled(settings) {
+  return Boolean(settings.activate && settings.publicKey && settings.accessToken && settings.webhookSecret && site?.startsWith('https://'));
+}
+async function requireCheckout() {
+  const settings = await paymentSettings();
+  if (!enabled(settings)) fail(503, 'O pagamento on-line ainda não está disponível.');
+  return settings;
+}
+function webhookUrl() { return site ? site + '/api/shop?action=webhook' : ''; }
+function settingsSummary(settings) {
+  return {
+    mode, source: settings.source, publicKey: settings.publicKey, accessConfigured: Boolean(settings.accessToken),
+    webhookConfigured: Boolean(settings.webhookSecret), activate: settings.source === 'panel' ? settings.activate : enabled(settings),
+    enabled: enabled(settings), canSave: (process.env.MP_SETTINGS_KEY || '').length >= 32, webhookUrl: webhookUrl()
+  };
+}
+async function saveSettings(body) {
+  settingsKey();
+  const current = await paymentSettings();
+  const settings = {
+    publicKey: text(body.publicKey, 200),
+    accessToken: text(body.accessToken, 256) || current.accessToken,
+    webhookSecret: text(body.webhookSecret, 256) || current.webhookSecret
+  };
+  if (!/^[A-Za-z0-9_-]{12,200}$/.test(settings.publicKey) ||
+      settings.accessToken && !/^[A-Za-z0-9_-]{16,256}$/.test(settings.accessToken) ||
+      settings.webhookSecret && !/^[A-Za-z0-9_-]{16,256}$/.test(settings.webhookSecret)) {
+    fail(400, 'Confira o formato das credenciais do Mercado Pago.');
+  }
+  if (typeof body.activate !== 'boolean') fail(400, 'Escolha se o pagamento on-line fica ativo.');
+  const next = { ...settings, activate: body.activate, source: 'panel' };
+  if (next.activate && !enabled(next)) fail(400, 'Preencha o Access Token e a assinatura do webhook e configure SITE_URL no servidor.');
+  if (next.activate && (!enabled(current) || current.accessToken !== next.accessToken || current.publicKey !== next.publicKey)) {
+    await verifyAccess(next);
+  }
+  await query(`insert into ${schema}.payment_settings (provider_mode,encrypted,activate) values ($1,$2,$3)
+    on conflict (provider_mode) do update set encrypted=excluded.encrypted,activate=excluded.activate,updated_at=now()`,
+  [mode, seal(settings), next.activate]);
+  return settingsSummary(next);
+}
+async function verifyAccess(settings) {
+  if (!settings.accessToken) fail(400, 'Salve o Access Token para testar a conexão.');
+  const result = await mercado(settings, '/v1/payment_methods');
+  if (result.status === 401 || result.status === 403) fail(400, 'O Mercado Pago recusou o Access Token. Confira a aplicação e o ambiente.');
+  if (!result.ok || !Array.isArray(result.data)) fail(503, 'O Mercado Pago não respondeu ao teste de conexão.');
+  return { ok: true, mode };
+}
+function dateToday() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+}
+function validateDate(value) {
+  const stamp = Date.parse(value + 'T12:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(stamp) ||
+      new Date(stamp).toISOString().slice(0, 10) !== value || value < dateToday()) {
+    fail(400, 'Escolha uma data de atendimento válida.');
+  }
+}
+async function supabase(action, body = {}) {
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const url = process.env.SUPABASE_URL;
+  if (!key || !url) fail(503, 'A conexão com o catálogo e o editor precisa ser configurada.');
+  const response = await fetch(url + '/rest/v1/rpc/sonhos_natal_' + action, {
+    method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(6500)
+  });
+  if (!response.ok) fail(503, 'O catálogo ou o editor está temporariamente indisponível.');
+  return response.json();
+}
+async function activeZones() {
+  return (await query(`select label from ${schema}.delivery_zones where active order by label`)).rows.map(row => row.label);
+}
+
+async function quote(body) {
+  await requireCheckout();
+  if (!['pickup', 'delivery'].includes(body.mode) || !Array.isArray(body.items) ||
+      !body.items.length || body.items.length > 30) fail(400, 'Confira os itens e a forma de recebimento.');
+  const quantities = new Map();
+  for (const item of body.items) {
+    const id = text(item?.id, 200);
+    const qty = item?.qty;
+    if (!id || quantities.has(id) || !Number.isInteger(qty) || qty < 1 || qty > 20) fail(400, 'Quantidade de produto inválida.');
+    quantities.set(id, qty);
+  }
+  const catalog = await supabase('catalogo');
+  if (!Array.isArray(catalog.products)) fail(503, 'Não foi possível verificar os preços do catálogo.');
+  const byId = new Map(catalog.products.filter(product => product.loja === 'sonhos').map(product => [String(product.id), product]));
+  const items = Array.from(quantities, ([id, qty]) => {
+    const product = byId.get(id);
+    const price = money(product?.price);
+    if (!product || product.active === false || product.available === false || !Number.isSafeInteger(price) || price <= 0) {
+      fail(409, 'Um item do carrinho não está mais disponível. Atualize o catálogo.');
+    }
+    return { id, qty, name: product.name, unitCents: price };
+  });
+  const subtotal = items.reduce((sum, item) => sum + item.unitCents * item.qty, 0);
+  if (subtotal > 9999999) fail(400, 'O valor do pedido excede o limite do checkout.');
+  let delivery = 0;
+  let neighborhood = '';
+  if (body.mode === 'delivery') {
+    const { rows: [zone] } = await query(
+      `select label, fee_cents from ${schema}.delivery_zones where zone_key = $1 and active`, [zoneKey(body.neighborhood)]
+    );
+    if (!zone) fail(400, 'Escolha um bairro atendido para calcular a entrega.');
+    delivery = zone.fee_cents;
+    neighborhood = zone.label;
+  }
+  return { items, subtotal, delivery, total: subtotal + delivery, neighborhood };
+}
+
+function orderAccess(body) {
+  if (!uuid.test(body.id) || !tokenFormat.test(body.access)) fail(400, 'Identificação do pedido inválida.');
+  return [body.id, hash(body.access)];
+}
+async function loadOrder(body) {
+  const { rows: [order] } = await query(
+    `select * from ${schema}.orders where id = $1 and access_hash = $2 and provider_mode = $3`, [...orderAccess(body), mode]
+  );
+  if (!order) fail(404, 'Pedido não encontrado.');
+  return order;
+}
+function publicOrder(order) {
+  return {
+    id: order.id, subtotal: order.subtotal_cents, delivery: order.delivery_cents, total: order.total_cents,
+    mode: order.mode, method: order.payment_method, payment: order.payment_status,
+    fulfillment: order.fulfillment_status, date: String(order.due_date).slice(0, 10),
+    period: order.period, pix: ['pending', 'in_process'].includes(order.payment_status) ? order.pix : null
+  };
+}
+function customerFrom(body, neighborhood) {
+  const form = body.customer || {};
+  const customer = {
+    name: text(form.name, 80), phone: digits(form.phone), note: text(form.note, 600),
+    anonymous: form.anon === true
+  };
+  if (!customer.name || !/^\d{10,13}$/.test(customer.phone)) fail(400, 'Confira seu nome e telefone.');
+  if (body.mode === 'delivery') {
+    Object.assign(customer, {
+      recipient: text(form.rn, 80), recipientPhone: digits(form.rt), street: text(form.ru, 100),
+      number: text(form.nu, 14), neighborhood, complement: text(form.comp, 50), reference: text(form.ref, 90)
+    });
+    if (!customer.recipient || !/^\d{10,13}$/.test(customer.recipientPhone) || !customer.street || !customer.number) {
+      fail(400, 'Confira o endereço e os dados de quem vai receber.');
+    }
+  }
+  return customer;
+}
+async function createOrder(body) {
+  const [id, accessHash] = orderAccess(body);
+  const existing = await query(`select * from ${schema}.orders where id=$1 and access_hash=$2 and provider_mode=$3`, [id, accessHash, mode]);
+  if (existing.rows.length) return publicOrder(existing.rows[0]);
+
+  validateDate(body.date);
+  if (!['manha', 'tarde'].includes(body.period) || !['pix', 'card'].includes(body.method)) {
+    fail(400, 'Confira o período e a forma de pagamento.');
+  }
+  const amounts = await quote(body);
+  if (amounts.total !== body.expectedTotal) fail(409, 'O valor mudou. Volte aos dados e confira o novo total.');
+  const customer = customerFrom(body, amounts.neighborhood);
+  const args = [id, accessHash, JSON.stringify(amounts.items), JSON.stringify(customer), body.mode, body.date,
+    body.period, amounts.subtotal, amounts.delivery, body.method, mode];
+  const { rows } = await query(
+    `insert into ${schema}.orders (id,access_hash,items,customer,mode,due_date,period,subtotal_cents,delivery_cents,payment_method,provider_mode)
+     values ($1,$2,$3::jsonb,$4::jsonb,$5,$6,$7,$8,$9,$10,$11) on conflict (id) do nothing returning *`, args
+  );
+  return publicOrder(rows[0] ?? await loadOrder(body));
+}
+
+async function mercado(settings, path, body, idempotencyKey) {
+  const response = await fetch('https://api.mercadopago.com' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + settings.accessToken, 'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}) },
+    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(9500)
+  });
+  return { ok: response.ok, status: response.status, data: await response.json() };
+}
+
+const paymentLabels = {
+  awaiting: 'Aguardando pagamento', processing: 'Enviando cobrança', pending: 'Aguardando pagamento',
+  in_process: 'Pagamento em análise', approved: 'Pagamento aprovado', rejected: 'Pagamento recusado',
+  cancelled: 'Cobrança cancelada', refunded: 'Pagamento estornado', charged_back: 'Contestação recebida',
+  in_mediation: 'Pagamento em contestação', authorized: 'Pagamento autorizado'
+};
+function pixFrom(payment) {
+  const pix = payment.point_of_interaction?.transaction_data;
+  if (payment.payment_method_id !== 'pix' || !pix?.qr_code || !/^[A-Za-z0-9+/=]+$/.test(pix.qr_code_base64 ?? '') ||
+      pix.qr_code_base64.length > 100000 || pix.qr_code.length > 4000) return null;
+  return { code: pix.qr_code, image: pix.qr_code_base64, expires: payment.date_of_expiration };
+}
+async function recordPayment(payment) {
+  if (!uuid.test(payment.external_reference)) return null;
+  return transaction(async connection => {
+    const { rows: [before] } = await connection.query(
+      `select * from ${schema}.orders where id=$1 and provider_mode=$2 for update`, [payment.external_reference, mode]
+    );
+    if (!before) return null;
+    if (before.total_cents !== money(payment.transaction_amount) || payment.currency_id !== 'BRL' ||
+        typeof payment.live_mode === 'boolean' && payment.live_mode !== live ||
+        before.payment_method === 'pix' && payment.payment_method_id !== 'pix' ||
+        before.payment_method === 'card' && payment.payment_type_id !== 'credit_card' ||
+        !before.payment_hash || before.payment_id && before.payment_id !== String(payment.id)) {
+      fail(409, 'O retorno do pagamento não corresponde ao pedido.');
+    }
+    const timestamp = new Date(payment.date_last_updated || payment.date_created);
+    if (!Number.isFinite(timestamp.getTime())) fail(502, 'Resposta de pagamento incompleta.');
+    if (before.payment_updated_at && timestamp <= before.payment_updated_at) return before;
+    const status = Object.hasOwn(paymentLabels, payment.status) ? payment.status : 'in_process';
+    const { rows: [after] } = await connection.query(
+      `update ${schema}.orders set payment_id=$2, payment_status=$3, payment_updated_at=$4, pix=$5::jsonb,
+       updated_at=now() where id=$1 returning *`,
+      [before.id, String(payment.id), status, timestamp, JSON.stringify(pixFrom(payment))]
+    );
+    if (status !== before.payment_status) {
+      await connection.query(`insert into ${schema}.events (order_id,label) values ($1,$2)`, [before.id, paymentLabels[status]]);
+    }
+    return after;
+  });
+}
+
+function buildPayment(order, form) {
+  const email = text(form.email, 160).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'Informe um e-mail válido para o pagamento.');
+  const payment = {
+    transaction_amount: order.total_cents / 100, description: 'Sonhos Floricultura - ' + order.id.slice(0, 8),
+    external_reference: order.id, payer: { email },
+    notification_url: site + '/api/shop?action=webhook&source_news=webhooks'
+  };
+  if (order.payment_method === 'pix') return { ...payment, payment_method_id: 'pix' };
+  const token = text(form.token, 200);
+  const method = text(form.methodId, 40);
+  const installments = Number(form.installments);
+  const issuer = digits(form.issuer);
+  const document = digits(form.document);
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(token) || !/^[a-z0-9_]{2,40}$/.test(method) || method === 'pix' ||
+      !Number.isInteger(installments) || installments < 1 || installments > 12) fail(400, 'Confira os dados do cartão.');
+  if (document.length === 11 || document.length === 14) {
+    payment.payer.identification = { type: document.length === 11 ? 'CPF' : 'CNPJ', number: document };
+  }
+  return { ...payment, payment_method_id: method, token, installments, ...(issuer ? { issuer_id: issuer } : {}) };
+}
+async function pay(body) {
+  const settings = await requireCheckout();
+  const order = await loadOrder(body);
+  if (order.payment_id || !['awaiting', 'processing'].includes(order.payment_status)) return publicOrder(order);
+  const payment = buildPayment(order, body.form || {});
+  const paymentHash = hash(JSON.stringify(payment));
+  const { rowCount } = await query(
+    `update ${schema}.orders set payment_hash=$2, payment_status='processing',
+       payment_started_at=coalesce(payment_started_at,now()), updated_at=now()
+     where id=$1 and payment_id is null and fulfillment_status <> 'cancelled' and
+       ((payment_hash is null and payment_status='awaiting' and created_at > now()-interval '20 minutes') or
+        (payment_hash=$2 and payment_status='processing' and payment_started_at > now()-interval '15 minutes'))`,
+    [order.id, paymentHash]
+  );
+  if (!rowCount) {
+    const latest = await loadOrder(body);
+    if (latest.payment_id) return publicOrder(latest);
+    fail(409, 'Esta cobrança expirou ou já está em processamento. Confira o status do pedido.');
+  }
+  const result = await mercado(settings, '/v1/payments', payment, order.id);
+  if (!result.ok) {
+    if ([400, 422].includes(result.status)) {
+      await transaction(async connection => {
+        const blocked = await connection.query(
+          `update ${schema}.orders set payment_status='rejected', updated_at=now()
+           where id=$1 and payment_id is null and payment_status='processing'`, [order.id]
+        );
+        if (blocked.rowCount) await connection.query(
+          `insert into ${schema}.events (order_id,label) values ($1,$2)`, [order.id, paymentLabels.rejected]
+        );
+      });
+      return publicOrder(await loadOrder(body));
+    }
+    fail(503, 'Não foi possível confirmar o envio. Consulte o status ou tente novamente com o mesmo pagamento.');
+  }
+  const saved = await recordPayment(result.data);
+  if (!saved) fail(502, 'A cobrança ainda está sendo conferida.');
+  return publicOrder(saved);
+}
+
+function validateWebhook(req, id, secret) {
+  const requestId = req.headers['x-request-id'];
+  const signature = req.headers['x-signature'];
+  if (typeof requestId !== 'string' || typeof signature !== 'string' || !secret) return false;
+  const pieces = Object.fromEntries(signature.split(',').map(part => part.trim().split('=', 2)));
+  if (!/^\d{8,17}$/.test(pieces.ts) || !tokenFormat.test(pieces.v1)) return false;
+  const manifest = 'id:' + id + ';request-id:' + requestId + ';ts:' + pieces.ts + ';';
+  const expected = createHmac('sha256', secret).update(manifest).digest();
+  return timingSafeEqual(expected, Buffer.from(pieces.v1, 'hex'));
+}
+async function webhook(req, url) {
+  const id = url.searchParams.get('data.id') ?? '';
+  const settings = await paymentSettings();
+  if (!/^\d{1,24}$/.test(id) || !validateWebhook(req, id, settings.webhookSecret)) fail(401, 'Notificação inválida.');
+  const result = await mercado(settings, '/v1/payments/' + id);
+  if (!result.ok) fail(503, 'Pagamento ainda não consultado.');
+  await recordPayment(result.data);
+  return { received: true };
+}
+
+const cookieName = 'sonhos_orders_session';
+function sessionHash(session) {
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (!secret || secret.length < 32) fail(503, 'A sessão do painel precisa ser configurada.');
+  return createHmac('sha256', secret).update(session).digest('hex');
+}
+function cookie(req) {
+  return (req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + cookieName + '=([a-f0-9]{64})(?:;|$)'))?.[1];
+}
+function setCookie(res, value, maxAge) {
+  res.setHeader('Set-Cookie', cookieName + '=' + value + '; Max-Age=' + maxAge + '; Path=/api/shop; Secure; HttpOnly; SameSite=Strict');
+}
+async function adminLogin(req, res, body) {
+  const username = text(body.username, 100);
+  const password = typeof body.password === 'string' && body.password.length <= 100 ? body.password : '';
+  if (!username || !password) fail(400, 'Preencha usuário e senha.');
+  sessionHash('');
+  const ip = req.headers['x-vercel-forwarded-for'] || req.socket?.remoteAddress || 'unknown';
+  const scope = hash(String(ip).split(',')[0]);
+  const { rows: [limit] } = await query(
+    `insert into ${schema}.admin_login_limits as limits (scope,attempts,resets_at)
+     values ($1,1,now()+interval '15 minutes') on conflict (scope) do update set
+     attempts=case when limits.resets_at < now() then 1 else least(limits.attempts+1,1000) end,
+     resets_at=case when limits.resets_at < now() then excluded.resets_at else limits.resets_at end returning attempts`, [scope]
+  );
+  if (limit.attempts > 12) fail(429, 'Muitas tentativas. Aguarde alguns minutos.');
+  const login = await supabase('editor', { p: { action: 'login', username, password } });
+  if (login?.error || !login?.token) fail(401, 'Usuário ou senha inválidos.');
+  const session = randomBytes(32).toString('hex');
+  await transaction(async connection => {
+    await connection.query(`delete from ${schema}.admin_sessions where expires_at < now()`);
+    await connection.query(`delete from ${schema}.admin_login_limits where resets_at < now() or scope=$1`, [scope]);
+    await connection.query(
+      `insert into ${schema}.admin_sessions (token_hash,username,expires_at) values ($1,$2,now()+interval '8 hours')`,
+      [sessionHash(session), username]
+    );
+  });
+  setCookie(res, session, 28800);
+  return { username };
+}
+async function requireAdmin(req) {
+  const session = cookie(req);
+  if (!session) fail(401, 'Entre no painel para continuar.');
+  const { rows: [user] } = await query(
+    `select username from ${schema}.admin_sessions where token_hash=$1 and expires_at > now()`, [sessionHash(session)]
+  );
+  if (!user) fail(401, 'Sua sessão expirou. Entre novamente.');
+  return user;
+}
+
+const fulfillmentLabels = {
+  new: 'Novo pedido', preparing: 'Em preparo', ready: 'Pronto para retirada',
+  out: 'Saiu para entrega', done: 'Concluído', cancelled: 'Cancelado'
+};
+const operationalFields = `id, items, customer, mode, due_date, period, subtotal_cents, delivery_cents,
+  total_cents, payment_method, payment_status, fulfillment_status, payment_id, created_at, updated_at`;
+
+async function dashboard(body) {
+  const payment = Object.hasOwn(paymentLabels, body.payment) ? body.payment : '';
+  const fulfillment = Object.hasOwn(fulfillmentLabels, body.fulfillment) ? body.fulfillment : '';
+  const receiving = ['delivery', 'pickup'].includes(body.mode) ? body.mode : '';
+  const search = text(body.search, 85);
+  const offset = Math.max(0, Math.min(50000, Math.trunc(Number(body.offset) || 0)));
+  const [list, events, unread, totals] = await Promise.all([
+    query(`select ${operationalFields} from ${schema}.orders where provider_mode=$1 and
+      ($2='' or payment_status=$2) and ($3='' or fulfillment_status=$3) and ($4='' or mode=$4) and
+      ($5='' or id::text ilike $5||'%' or position(lower($5) in lower(customer->>'name'))>0 or
+       position($5 in customer->>'phone')>0) order by created_at desc limit 31 offset $6`,
+    [mode, payment, fulfillment, receiving, search, offset]),
+    query(`select e.id, e.order_id, e.label, e.seen, e.created_at from ${schema}.events e
+      join ${schema}.orders o on o.id=e.order_id where o.provider_mode=$1 order by e.id desc limit 30`, [mode]),
+    query(`select count(*)::integer as amount from ${schema}.events e join ${schema}.orders o on o.id=e.order_id
+      where o.provider_mode=$1 and not e.seen`, [mode]),
+    query(`select count(*) filter (where payment_status='approved' and fulfillment_status='new')::integer as new,
+      count(*) filter (where payment_status in ('awaiting','processing','pending','in_process','authorized')
+        and fulfillment_status<>'cancelled')::integer as waiting,
+      count(*) filter (where fulfillment_status in ('preparing','out','ready'))::integer as active,
+      count(*) filter (where fulfillment_status='done')::integer as done
+      from ${schema}.orders where provider_mode=$1`, [mode])
+  ]);
+  return {
+    orders: list.rows.slice(0, 30), more: list.rows.length > 30, events: events.rows,
+    unread: unread.rows[0].amount, counters: totals.rows[0], mode
+  };
+}
+
+async function orderHistory(body) {
+  if (!uuid.test(body.id)) fail(400, 'Pedido inválido.');
+  const { rows } = await query(`select e.label,e.created_at from ${schema}.events e join ${schema}.orders o on o.id=e.order_id
+    where o.id=$1 and o.provider_mode=$2 order by e.id desc limit 100`, [body.id, mode]);
+  return rows;
+}
+function nextStatuses(order) {
+  if (order.fulfillment_status === 'new' && ['awaiting', 'rejected', 'cancelled', 'refunded', 'charged_back'].includes(order.payment_status)) {
+    return ['cancelled'];
+  }
+  if (order.payment_status !== 'approved') return [];
+  const flow = {
+    new: 'preparing', preparing: order.mode === 'delivery' ? 'out' : 'ready', ready: 'done', out: 'done'
+  };
+  const next = flow[order.fulfillment_status];
+  return next ? [next] : [];
+}
+async function transition(body, admin) {
+  if (!uuid.test(body.id) || !Object.hasOwn(fulfillmentLabels, body.status)) fail(400, 'Alteração inválida.');
+  return transaction(async connection => {
+    const { rows: [order] } = await connection.query(
+      `select * from ${schema}.orders where id=$1 and provider_mode=$2 for update`, [body.id, mode]
+    );
+    if (!order || !nextStatuses(order).includes(body.status)) fail(409, 'O status atual do pedido não permite essa alteração.');
+    await connection.query(`update ${schema}.orders set fulfillment_status=$2, updated_at=now()
+      where id=$1`, [body.id, body.status]);
+    await connection.query(`insert into ${schema}.events (order_id,label,seen) values ($1,$2,true)`,
+      [body.id, fulfillmentLabels[body.status] + ' · ' + admin.username]);
+    return { ok: true };
+  });
+}
+
+const writeActions = new Set(['quote', 'start', 'pay', 'track', 'login', 'logout', 'dashboard', 'history', 'transition', 'seen', 'zones', 'save-zone', 'payment-settings', 'save-payment-settings', 'check-payment-settings', 'webhook']);
+function readBody(req) {
+  const size = Number(req.headers['content-length'] || 0);
+  if (size > 20000) fail(413, 'Dados do pedido muito grandes.');
+  let body = req.body || {};
+  try {
+    if (typeof body === 'string') body = JSON.parse(body || '{}');
+  } catch {
+    fail(400, 'Dados inválidos.');
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 20000) fail(400, 'Dados inválidos.');
+  return body;
+}
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  try {
+    const url = new URL(req.url, 'http://local.invalid');
+    const action = url.searchParams.get('action');
+    if (action === 'config' && req.method === 'GET') {
+      const settings = process.env.SUPABASE_DB_URL ? await paymentSettings() : {};
+      return res.status(200).json(enabled(settings) ? { enabled: true, mode, publicKey: settings.publicKey, zones: await activeZones() } : { enabled: false });
+    }
+    if (req.method !== 'POST' || !writeActions.has(action)) fail(404, 'Ação não encontrada.');
+    if (action === 'webhook') return res.status(200).json(await webhook(req, url));
+    if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)) {
+      fail(403, 'Origem da solicitação inválida.');
+    }
+    const body = readBody(req);
+    switch (action) {
+      case 'quote': return res.status(200).json(await quote(body));
+      case 'start': return res.status(200).json(await createOrder(body));
+      case 'pay': return res.status(200).json(await pay(body));
+      case 'track': return res.status(200).json(publicOrder(await loadOrder(body)));
+      case 'login': return res.status(200).json(await adminLogin(req, res, body));
+    }
+    const admin = await requireAdmin(req);
+    switch (action) {
+      case 'logout':
+        await query(`delete from ${schema}.admin_sessions where token_hash=$1`, [sessionHash(cookie(req))]);
+        setCookie(res, '', 0);
+        return res.status(200).json({ ok: true });
+      case 'payment-settings': return res.status(200).json(settingsSummary(await paymentSettings()));
+      case 'save-payment-settings': return res.status(200).json(await saveSettings(body));
+      case 'check-payment-settings': return res.status(200).json(await verifyAccess(await paymentSettings()));
+      case 'dashboard': return res.status(200).json(await dashboard(body));
+      case 'history': return res.status(200).json(await orderHistory(body));
+      case 'transition': return res.status(200).json(await transition(body, admin));
+      case 'seen':
+        if (!/^\d{1,18}$/.test(body.through)) fail(400, 'Notificação inválida.');
+        await query(`update ${schema}.events e set seen=true from ${schema}.orders o where o.id=e.order_id
+          and o.provider_mode=$1 and not e.seen and e.id <= $2`, [mode, body.through]);
+        return res.status(200).json({ ok: true });
+      case 'zones': {
+        const zones = await query(`select label,fee_cents,active from ${schema}.delivery_zones order by label`);
+        return res.status(200).json(zones.rows);
+      }
+      case 'save-zone': {
+        const label = text(body.label, 80);
+        if (!label || !Number.isInteger(body.fee) || body.fee < 0 || body.fee > 100000 || typeof body.active !== 'boolean') {
+          fail(400, 'Informe um bairro e um valor de entrega válido.');
+        }
+        await query(`insert into ${schema}.delivery_zones (zone_key,label,fee_cents,active) values ($1,$2,$3,$4)
+          on conflict (zone_key) do update set label=excluded.label,fee_cents=excluded.fee_cents,
+          active=excluded.active,updated_at=now()`, [zoneKey(label), label, body.fee, body.active]);
+        return res.status(200).json({ ok: true });
+      }
+    }
+    fail(404, 'Ação não encontrada.');
+  } catch (error) {
+    const status = error instanceof RequestError ? error.status : 503;
+    if (status >= 500 && !(error instanceof RequestError)) console.error('shop request failed', error.name, error.code || '');
+    return res.status(status).json({ error: error instanceof RequestError ? error.message : 'Serviço indisponível. Tente novamente em instantes.' });
+  }
+}

@@ -1693,24 +1693,6 @@ html body .intro__logo { padding: 0; background: transparent; }
 </style>
 <style>html body .brand img{width:157px !important}.site-footer .footer__brand img{background:#fbf7f0}@media(max-width:679px){html body .brand img{width:clamp(120px,36vw,146px) !important}}</style>
 <style>
-#editor-trigger { color:#fff8ee; display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; padding:6px; background:transparent; border:1px solid #fff8ee70; border-radius:50%; }
-#editor-trigger:hover { background:#fff8ee22; }
-#editor-sonhos { border:1px solid #e6d9cb; border-radius:14px; padding:0; width:min(560px,calc(100% - 24px)); max-height:min(92dvh,760px); background:#fffaf3; color:#402d25; overflow:auto; }
-#editor-sonhos::backdrop { background:#301c16a0; }
-#editor-sonhos header { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 18px; color:#fffaf3; background:#633d30; }
-#editor-sonhos h2 { font-size:23px; font-weight:500; }
-#editor-sonhos .editor-close { border:1px solid #fff8ee55; background:none; border-radius:50%; color:inherit; min-width:40px; min-height:40px; font-size:23px; }
-#editor-sonhos .editor-body { padding:16px 18px; }
-#editor-sonhos form { display:grid; gap:9px; margin-top:10px; }
-#editor-sonhos label { display:grid; gap:3px; font-size:.87rem; }
-#editor-sonhos input:not([type=checkbox]), #editor-sonhos select, #editor-sonhos textarea { min-height:42px; width:100%; padding:7px 8px; font:inherit; font-size:16px; color:inherit; border:1px solid #cdb9a5; border-radius:7px; background:#fff; }
-#editor-sonhos .editor-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-#editor-sonhos .editor-toolbar { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin-bottom:10px; }
-#editor-sonhos .editor-checks label { display:flex; align-items:center; gap:5px; }
-#editor-sonhos .editor-photo { display:flex; gap:10px; align-items:center; }
-#editor-sonhos .editor-photo label { flex:1; min-width:0; }
-#editor-sonhos .editor-photo img { width:70px; height:70px; object-fit:cover; border-radius:7px; }
-#editor-status { font-size:.87rem; margin-top:9px; }
 </style>
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sonhos Floricultura">
@@ -1879,7 +1861,6 @@ html body .btn--brown:hover, html body .oc__go:not(.oc__go--wa):hover { backgrou
 html body .btn--wa:hover, html body .oc__go--wa:hover { background: var(--petal-dark); border-color: var(--petal-dark); }
 #order .oc__progress [aria-current="step"] { color: var(--ink); border-color: var(--ink); }
 #order .oc__progress [aria-current="step"] b { background: var(--ink); }
-#editor-sonhos header { background: var(--ink); }
 
 .site-footer.shop-footer { background: var(--ink); color: var(--bg); border: none; }
 .shop-footer__main {
@@ -2027,7 +2008,7 @@ html body .btn--wa:hover, html body .oc__go--wa:hover { background: var(--petal-
   const request = new URL(location.href);
   const tab = request.searchParams.get('tela');
   const path = request.pathname.replace(/\/$/, '');
-  const screen = tab === 'pedidos' || path === '/pedidos' ? 'pedidos' :
+  const screen = ['pedidos', 'painel', 'admin'].includes(tab) || ['/pedidos', '/painel', '/admin'].includes(path) ? 'pedidos' :
     tab === 'acompanhar' || path === '/acompanhar' ? 'acompanhar' : 'loja';
   document.documentElement.dataset.screen = screen;
   if (screen !== 'loja') {
@@ -2040,6 +2021,80 @@ html body .btn--wa:hover, html body .oc__go--wa:hover { background: var(--petal-
 </script>
 <style>
 html[data-screen]:not([data-screen="loja"]) #sonhos-storefront { display: none !important; }
+</style>
+<style>
+html[data-screen="pedidos"] { background: #f5f1ed; }
+.admin-page { background: #f5f1ed; color: #2d231f; min-height: 100svh; --shop-wine: #762f46; --shop-line: #e6dcd4; --shop-muted: #65554d; }
+.admin-page [hidden] { display: none !important; }
+.admin-chrome { background: #302321; color: #fff7f0; border-bottom: 3px solid #bc8d73; }
+.admin-chrome .shop-container { display: flex; gap: 1rem; align-items: center; justify-content: space-between; min-height: 69px; }
+.admin-brand { display: inline-flex; align-items: center; gap: .8rem; font: 600 clamp(1.12rem, 2vw, 1.45rem)/1.1 Georgia, serif; text-decoration: none; }
+.admin-brand svg { width: 31px; height: 31px; padding: 5px; border-radius: 50%; background: #583b3a; color: #f0c8b6; }
+.admin-top-actions { display: flex; gap: .75rem; align-items: center; font-size: .88rem; }
+.admin-top-actions a { text-underline-offset: .25em; }
+.admin-page .shop-container { width: min(100% - 2rem, 1240px); margin-inline: auto; }
+.admin-page main { padding: 2rem 0 3rem; }
+.admin-page h1, .admin-page h2 { font-family: Georgia, serif; letter-spacing: -.025em; }
+.admin-page h1 { margin: 0; font-size: clamp(1.85rem, 4vw, 3rem); }
+.admin-page h2 { font-size: clamp(1.3rem, 2.4vw, 1.8rem); margin: 0; }
+.admin-page .shop-box { background: #fffdf9; border: 1px solid #e8dcd5; border-radius: 14px; box-shadow: 0 5px 18px #4d2c2308; }
+.admin-page .shop-button { background: #762f46; border: 1px solid #762f46; color: #fff; border-radius: 8px; text-align: center; padding: .6rem .85rem; min-height: 42px; }
+.admin-page .shop-button.alt { background: #fffaf5; border-color: #e0d1c7; color: #4a3029; }
+.admin-page .admin-danger { color: #8c3245; }
+.admin-page :focus-visible { outline: 2px solid #8b4260; outline-offset: 2px; }
+.admin-heading { display: flex; justify-content: space-between; align-items: end; gap: .8rem; padding-bottom: .35rem; }
+.admin-heading p, .admin-section-head p { margin: .28rem 0 0; color: #65554d; line-height: 1.45; }
+.admin-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; padding: .58rem; border-radius: 12px; background: #eae1d9; }
+.admin-page .admin-nav .shop-button.alt { background: transparent; border-color: transparent; }
+.admin-page .admin-nav .shop-button:hover { border-color: #a28479; }
+.admin-page .shop-stats > div { border: 1px solid #eaded4; border-left: 4px solid #ae8169; border-radius: 11px; background: #fffaf4; }
+.admin-page .shop-stats > div:nth-child(2) { border-left-color: #aa6931; }
+.admin-page .shop-stats > div:nth-child(3) { border-left-color: #905471; }
+.admin-page .shop-stats > div:nth-child(4) { border-left-color: #50764f; }
+.admin-section-head { display: flex; justify-content: space-between; gap: .75rem; align-items: center; }
+.admin-product-filters,.admin-fields { display: grid; gap: .75rem; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.admin-product-grid { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); }
+.admin-product { display: grid; grid-template-columns: 70px minmax(0,1fr); align-items: center; gap: .7rem; padding: .68rem; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.admin-product:hover { border-color: #a28479; }
+.admin-product img, .admin-product .admin-placeholder { display: block; width: 70px; height: 70px; border-radius: 8px; object-fit: cover; background: #efe2d9; }
+.admin-product strong { display: block; overflow-wrap: anywhere; }
+.admin-product small { display: block; color: #65554d; }
+.admin-product .shop-pill { margin-top: .25rem; }
+.admin-page .admin-dialog { box-sizing: border-box; width: min(100% - 1.25rem, 660px); max-height: 92dvh; overflow: auto; }
+.admin-page dialog::backdrop { background: #241715a0; }
+.admin-photo { display: flex; align-items: end; gap: .8rem; }
+.admin-photo img { object-fit: cover; border-radius: 10px; }
+.admin-checks { display: flex; flex-wrap: wrap; gap: .8rem; }
+.admin-checks label, .admin-page .admin-inline { display: flex; align-items: center; gap: .4rem; }
+.admin-page input[type="checkbox"] { width: auto; accent-color: #762f46; }
+.admin-page fieldset { margin: 0; border: 1px solid #e2d5cf; border-radius: 10px; padding: .7rem; min-width: 0; }
+.admin-page legend { padding: 0 .28rem; font-weight: 650; }
+.admin-line { display: grid; grid-template-columns: minmax(0,1fr) 6rem auto; align-items: end; gap: .45rem; }
+#add-order-line { margin-top: .6rem; }
+.admin-login-note { margin: 0; color: #65554d; }
+.admin-page #feedback { padding: .64rem .8rem; border-radius: 8px; background: #f3e8df; margin: 0; }
+@media (min-width: 1100px) {
+  .admin-page .shop-filters { grid-template-columns: 1.3fr repeat(4,minmax(0,1fr)); }
+}
+.shop-footer__links a[hidden], [data-store-notice][hidden] { display: none; }
+@media (max-width: 600px) {
+  .admin-nav { width: 100%; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-page .admin-nav .shop-button { padding-inline: .22rem; font-size: .8rem; }
+  .admin-page #reload { margin-left: auto; }
+  .admin-page main { padding-top: 1.25rem; }
+  .admin-chrome .shop-container { min-height: 64px; }
+  .admin-brand svg { display: none; }
+  .admin-top-actions { gap: .45rem; }
+  .admin-page .shop-container { width: calc(100% - 1.2rem); }
+  .admin-heading { align-items: start; }
+  .admin-page .shop-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-line { grid-template-columns: minmax(0,1fr) 4.5rem auto; }
+  .admin-page .shop-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 370px) {
+  .admin-fields { grid-template-columns: minmax(0,1fr); }
+  .admin-line { grid-template-columns: minmax(0,1fr) 4rem; }
+}
 </style>
 </head>
 <body>
@@ -2108,14 +2163,14 @@ html[data-screen]:not([data-screen="loja"]) #sonhos-storefront { display: none !
       <div class="shop-footer__location">
         <h2>Entrega e retirada</h2>
         <p>Entrega em Serra do Salitre. Consulte o valor no pedido.</p>
-        <p>Retirada · Rua Petúnia, 290, Flores, Serra do Salitre – MG</p>
+        <p>Retirada · <span data-store-address>Rua Petúnia, 290, Flores, Serra do Salitre – MG</span></p><p data-store-notice hidden></p>
       </div>
       <nav class="shop-footer__links" aria-label="Contato">
         <a data-wa href="https://wa.me/5534999546419"><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp</a>
         <a href="https://www.instagram.com/sonhosfloriculturaedecoracao/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg>Instagram</a>
       </nav>
     </div>
-    <div class="footer__bottom"><p>© Sonhos Floricultura</p><a class="shop-footer-orders" href="/pedidos">Gerenciar pedidos</a><button type="button" id="editor-trigger" aria-label="Abrir editor de produtos" title="Editor de produtos"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="footer__bottom"><p>© Sonhos Floricultura</p><a class="shop-footer-orders" href="/painel">Painel de gerenciamento</a></div>
   </div>
 </footer>
 
@@ -2215,28 +2270,61 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
     order: Number.isFinite(Number(r.sort_order)) ? Number(r.sort_order) : i
   });
 
-  let catalogState = 'ready', catalogNotice = '', catalogComplete = true, retrying = false;
+  let catalogState = 'loading', catalogNotice = '', catalogComplete = false, retrying = false;
   let activeLoad = 0;
-  let lastCatalog = JSON.stringify(window.SF_SEED_PRODUCTS);
+  let lastCatalog;
+  function applyInfo(info) {
+    if (!info) return;
+    window.SF_INFO = info;
+    CFG.WHATSAPP_URL = 'https://wa.me/' + info.whatsapp;
+    $$('a[data-wa], a[href^="https://wa.me/"]').forEach(link => {
+      if (link.closest('dialog')) return;
+      const current = new URL(link.href);
+      if (current.hostname === 'wa.me') link.href = waLink(current.searchParams.get('text'));
+    });
+    $$('[data-store-address]').forEach(field => { field.textContent = info.address; });
+    $$('[data-store-notice]').forEach(field => {
+      field.textContent = info.notice;
+      field.hidden = !info.notice;
+    });
+    $$('.shop-footer__links a[href*="instagram.com"]').forEach(link => {
+      if (info.instagram) link.href = info.instagram;
+      link.hidden = !info.instagram;
+    });
+  }
+
   async function loadProducts() {
     const ticket = ++activeLoad;
     try {
-      const result = await sonhosRequest('catalogo');
-      if (ticket !== activeLoad || !Array.isArray(result.products)) return;
-      const updated = JSON.stringify(result.products);
-      if (updated !== lastCatalog) {
-        lastCatalog = updated;
-        window.SF_CATS = result.categories;
-        setRows(result.products);
-      }
-    } catch (_) {
-      // Keep the last visible catalog while a request is unavailable.
+      const result = location.protocol === 'file:' ? await sonhosRequest('catalogo') :
+        await window.SonhosShop.request('catalog');
+      if (ticket !== activeLoad) return;
+      if (!Array.isArray(result.products)) throw new Error('Catálogo indisponível');
+      const updated = JSON.stringify([result.products, result.categories, result.info]);
+      if (updated === lastCatalog && !catalogNotice) return;
+      lastCatalog = updated;
+      catalogState = 'ready';
+      catalogNotice = '';
+      catalogComplete = true;
+      window.SF_CATS = result.categories || [];
+      applyInfo(result.info);
+      setRows(result.products);
+      window.dispatchEvent(new Event('sonhos:catalog-loaded'));
+    } catch {
+      if (ticket !== activeLoad) return;
+      catalogComplete = true;
+      catalogState = lastCatalog ? 'ready' : 'error';
+      catalogNotice = lastCatalog ? 'Catálogo temporariamente sem atualização.' : '';
+      renderGrid();
     }
   }
   const retryCatalog = loadProducts;
-  window.addEventListener('sonhos:refresh-catalog', loadProducts);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadProducts(); });
-  setInterval(() => { if (!document.hidden) loadProducts(); }, 20000);
+  if (document.documentElement.dataset.screen === 'loja') {
+    window.addEventListener('sonhos:refresh-catalog', loadProducts);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadProducts(); });
+    window.addEventListener('pageshow', event => { if (event.persisted) loadProducts(); });
+    setInterval(() => { if (!document.hidden) loadProducts(); }, 15000);
+  }
 
   /* 4 · CARDS --------------------------------------------------------- */
   function priceHTML(p, cls = 'price') {
@@ -2522,8 +2610,14 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   };
 
   async function init() {
-    wirePage(); setRows(window.SF_SEED_PRODUCTS);
-    loadProducts();
+    if (document.documentElement.dataset.screen !== 'loja') return;
+    wirePage();
+    if (location.protocol === 'file:') {
+      catalogComplete = true;
+      setRows(window.SF_SEED_PRODUCTS);
+    } else renderCatalog();
+    // The API wrapper is defined later in the same document.
+    window.addEventListener('DOMContentLoaded', loadProducts, { once: true });
   }
   init();
 })();
@@ -2556,11 +2650,11 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   async function request(action, body) {
     const endpoint = '/api/shop?action=' + encodeURIComponent(action);
     const response = await fetch(endpoint, {
-      cache: 'no-store',
+      cache: 'no-store', signal: AbortSignal.timeout(22000),
       ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(result.error || 'Serviço indisponível. Tente novamente.'), { status: response.status });
+    if (!response.ok) throw Object.assign(new Error(result.error || (response.status === 404 ? 'API indisponível nesta publicação. Confira se o projeto completo foi importado.' : 'Serviço indisponível. Tente novamente.')), { status: response.status });
     return result;
   }
   function trackingLink({ id, access }) {
@@ -2593,7 +2687,12 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   'use strict';
   const shop = window.SonhosShop;
   let config = { enabled: false };
-  const ready = location.protocol === 'file:' ? Promise.resolve() : shop.request('config').then(value => { config = value; }).catch(() => {});
+  async function reloadConfig() {
+    if (location.protocol === 'file:') return;
+    try { config = await shop.request('config'); } catch {}
+  }
+  const ready = document.documentElement.dataset.screen === 'loja' ? reloadConfig() : Promise.resolve();
+  window.addEventListener('sonhos:catalog-loaded', reloadConfig);
   let sdk;
   let controller;
   let generation = 0;
@@ -2738,7 +2837,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
     remember(ref);
     render(order);
   }
-  window.SonhosOnline = { ready, config: () => config, close, access, mount, tracking };
+  window.SonhosOnline = { ready, reloadConfig, config: () => config, close, access, mount, tracking, remember };
 })();
 </script>
 <script>
@@ -2753,13 +2852,28 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   let onlineSummary;
   let onlineRef;
   let onlineBusy = false;
+  let whatsappRef;
   const KEY = 'sonhos:cart:v2', dlg = $('#order'), inner = $('#order-inner');
   let cart = [], S = { step: 'cart', f: { mode: '', ci: 'Serra do Salitre' } };
-  try { cart = JSON.parse(localStorage.getItem(KEY) || '[]').filter((x) => x && SF.getProduct(x.id)); } catch (_) { cart = []; }
+  try { cart = JSON.parse(localStorage.getItem(KEY) || '[]').filter(x => x && typeof x.id === 'string' && Number.isInteger(x.qty) && x.qty > 0 && x.qty <= 20); } catch (_) { cart = []; }
   const count = () => cart.reduce((t, x) => t + x.qty, 0), sub = () => cart.reduce((t, x) => t + (x.price || 0) * x.qty, 0);
   const isDel = () => S.f.mode === 'delivery';
   const itemsText = () => cart.map((x) => (x.qty > 1 ? x.qty + '× ' : '') + x.name).join(', ');
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (_) { /* ignora */ } badge(); };
+  function syncCart() {
+    const current = cart.flatMap(item => {
+      const product = SF.getProduct(item.id);
+      return product?.available ? [{ ...item, name: plainName(product.name), price: product.price }] : [];
+    });
+    if (JSON.stringify(current) === JSON.stringify(cart)) return true;
+    cart = current;
+    whatsappRef = null;
+    save();
+    return false;
+  }
+  window.addEventListener('sonhos:catalog-loaded', () => {
+    if (!syncCart() && dlg.open && !onlineBusy && S.step === 'cart') rCart();
+  });
 
   /* botão do carrinho no cabeçalho */
   function badge() { const b = $('#cart-btn'); if (!b) return; const n = count(), c = b.querySelector('b'); c.textContent = n; c.hidden = n === 0; }
@@ -2847,7 +2961,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   }
   function neighborhoods(value) {
     const config = online.config();
-    if (!config.enabled) return '<input name="ba" type="text" autocomplete="address-level3" maxlength="60" placeholder="Seu bairro" value="' + esc(value) + '">';
+    if (!config.zones?.length) return '<input name="ba" type="text" autocomplete="address-level3" maxlength="60" placeholder="Seu bairro" value="' + esc(value) + '">';
     return '<select name="ba" required><option value="">Selecione o bairro</option>' +
       config.zones.map(zone => '<option value="' + esc(zone) + '"' + (zone === value ? ' selected' : '') + '>' + esc(zone) + '</option>').join('') +
       '</select>' + (!config.zones.length ? '<small>Consulte a área de entrega pelo WhatsApp.</small>' : '');
@@ -2895,7 +3009,8 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
     try {
       await online.ready;
       if (!dlg.open || S.step !== 'data') return;
-      if (!online.config().enabled) { S.step = 'pay'; rPay(); return; }
+      if (!syncCart()) { S.step = 'cart'; rCart(); err('O catálogo mudou. Confira os itens e os preços antes de continuar.'); return; }
+      if (!online.config().enabled || cart.some(item => !(item.price > 0))) { S.step = 'pay'; rPay(); return; }
       onlineSummary = await shop.request('quote', quotePayload());
       onlineRef = online.access();
       S.step = 'pay';
@@ -2953,7 +3068,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   function rDone(link, message) {
     shell('Confirme seu pedido no WhatsApp', '',
       `<div class="oc__done"><p>Se o WhatsApp abrir sem o texto do pedido, copie a mensagem e cole na conversa da Sonhos Floricultura.</p><label class="oc__fl"><span>Mensagem do pedido</span><textarea id="sonhos-order-message" rows="4" readonly>${esc(message)}</textarea></label><button class="oc__ghost" type="button" data-act="copy-order">Copiar pedido</button><p id="sonhos-copy-status" role="status"></p></div>`,
-      `<a class="oc__go oc__go--wa" target="_blank" rel="noopener" href="${esc(link)}">Abrir WhatsApp</a><button class="oc__ghost" type="button" data-act="close">Continuar comprando</button>`);
+      `<a class="oc__go oc__go--wa" target="_blank" rel="noopener" href="${esc(link)}">Abrir WhatsApp</a>${online.tracking() ? `<a class="oc__ghost" href="${esc(online.tracking())}">Acompanhar pedido</a>` : ''}<button class="oc__ghost" type="button" data-act="close">Continuar comprando</button>`);
   }
 
   async function copyOrder() {
@@ -2991,14 +3106,17 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
     const first = inner.querySelector('.oc__bad');
     if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); const inp = first.querySelector('input:not([type=radio]), textarea'); if (inp) setTimeout(() => inp.focus({ preventScroll: true }), 300); }
   }
-  function orderMessage() {
+  function orderMessage(order) {
     const f = S.f, del = isDel();
     const [period, date] = (f.period || '').split('|');
     const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date.slice(8) + '/' + date.slice(5, 7) + '/' + date.slice(0, 4) : '';
     const periodLabel = period === 'manha' ? 'Manhã' : period === 'tarde' ? 'Tarde' : '';
+    const lines = order?.items ? order.items.map(item => ({
+      qty: item.qty, name: plainName(item.name), price: item.unitCents == null ? null : item.unitCents / 100
+    })) : cart;
     const L = ['🌷 *NOVO PEDIDO — SONHOS FLORICULTURA*', '',
       '🛍️ *PRODUTOS*',
-      ...cart.map(x => '• ' + x.qty + 'x ' + x.name + ' — ' + BRL.format((x.price || 0) * x.qty)),
+      ...lines.map(x => '• ' + x.qty + 'x ' + x.name + ' — ' + (x.price == null ? 'A consultar' : BRL.format(x.price * x.qty))),
       '',
       '👤 *QUEM FEZ O PEDIDO*', '*NOME:* ' + f.name, 'WhatsApp: ' + f.phone];
     if (del) {
@@ -3019,23 +3137,47 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
       L.push('Bairro: ' + f.ba, 'Cidade: ' + (f.ci || 'Serra do Salitre'));
       if (f.ref) L.push('Referência: ' + f.ref);
     }
-    if (del) L.push('Taxa de entrega: a confirmar com a loja.');
-    else L.push('Retirada: Rua Petúnia, 290, Flores, Serra do Salitre – MG. Horário a confirmar com a loja.');
-    L.push('', '💳 *PREFERÊNCIA DE PAGAMENTO*', f.payment, '', '💰 *SUBTOTAL DOS PRODUTOS: ' + BRL.format(sub()) + '*');
+    if (del) L.push('Taxa de entrega: ' + (order && !order.feePending ? shop.currency(order.delivery) : 'a confirmar com a loja.'));
+    else L.push('Retirada: ' + (window.SF_INFO?.address || 'Rua Petúnia, 290, Flores, Serra do Salitre – MG') + '. Horário a confirmar com a loja.');
+    const quotePending = lines.some(item => item.price == null);
+    const subtotal = order?.subtotal != null ? shop.currency(order.subtotal) : BRL.format(sub());
+    L.push('', '💳 *PREFERÊNCIA DE PAGAMENTO*', f.payment, '',
+      '💰 *' + (quotePending ? 'SUBTOTAL DOS ITENS COM PREÇO: ' : 'SUBTOTAL DOS PRODUTOS: ') + subtotal + '*');
+    if (order && !quotePending && !order.feePending && order.total != null) L.push('*TOTAL: ' + shop.currency(order.total) + '*');
     if (del && f.anon) L.push('', '🔒 Entregar de forma anônima.');
     if (f.note && f.note.trim()) L.push('', '💌 *CARTÃO COM MENSAGEM*', '(escrever exatamente como abaixo)', '', '────────────────', f.note, '────────────────');
     return L.join('\n');
   }
-  function send() {
-    const message = orderMessage();
-    const link = SF.waLink(message);
-    window.open(link, '_blank', 'noopener');
-    S.step = 'done';
-    rDone(link, message);
-    const profile = rememberCustomer();
-    cart = [];
-    save();
-    S.f = profile;
+  async function send() {
+    if (onlineBusy) return;
+    onlineBusy = true;
+    const button = inner.querySelector('[data-act="pay"]');
+    if (button) button.disabled = true;
+    try {
+      if (!syncCart()) { S.step = 'cart'; rCart(); err('O catálogo mudou. Confira os itens e os preços antes de continuar.'); return; }
+      let message = orderMessage();
+      if (location.protocol !== 'file:') {
+        whatsappRef ??= online.access();
+        const order = await shop.request('start-whatsapp', {
+          ...quotePayload(), ...whatsappRef, customer: S.f, date: S.f.deliveryDate,
+          period: selectedPeriod()?.period, method: S.f.payment === 'Pix' ? 'pix' : 'card'
+        });
+        online.remember(whatsappRef);
+        message = 'Pedido #' + order.id.slice(0, 8) + '\n' + orderMessage(order);
+      }
+      const link = SF.waLink(message);
+      S.step = 'done';
+      rDone(link, message);
+      const profile = rememberCustomer();
+      cart = [];
+      whatsappRef = null;
+      save();
+      S.f = profile;
+    } catch (error) { err(error.message || 'Não foi possível registrar o pedido. Tente novamente.'); }
+    finally {
+      onlineBusy = false;
+      if (button) button.disabled = false;
+    }
   }
 
   inner.addEventListener('input', (e) => {
@@ -3101,224 +3243,29 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
 })();
 
 </script>
-<dialog id="editor-sonhos" aria-labelledby="editor-title">
-  <header><h2 id="editor-title">Editor de produtos</h2><button type="button" class="editor-close" aria-label="Fechar editor">×</button></header>
-  <div class="editor-body">
-    <form id="editor-login">
-      <label>Usuário <input name="username" autocomplete="username" maxlength="100" required></label>
-      <label>Senha <input name="password" type="password" autocomplete="current-password" maxlength="100" required></label>
-      <button class="btn btn--brown" type="submit">Entrar</button>
-    </form>
-    <section id="editor-controls" hidden>
-      <div class="editor-toolbar">
-        <button class="btn btn--line" id="editor-new" type="button">Novo produto</button>
-        <button class="btn btn--line" id="editor-logout" type="button">Sair</button>
-      </div>
-      <label for="editor-products">Produto do catálogo</label>
-      <select id="editor-products"></select>
-      <form id="editor-product" hidden>
-        <label>Nome <input name="name" maxlength="180" required></label>
-        <div class="editor-columns">
-          <label>Categoria <select name="category" required></select></label>
-          <label>Preço em R$ <input name="price" type="number" min="0" max="99999" step="0.01" inputmode="decimal" placeholder="A consultar"></label>
-        </div>
-        <label>Descrição <textarea name="description" maxlength="1600" rows="3"></textarea></label>
-        <div class="editor-photo">
-          <img id="editor-preview" width="70" height="70" alt="Foto atual do produto" hidden>
-          <label>Foto <input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
-        </div>
-        <div class="editor-columns editor-checks">
-          <label><input name="active" type="checkbox"> Mostrar na vitrine</label>
-          <label><input name="available" type="checkbox"> Disponível para pedido</label>
-        </div>
-        <button class="btn btn--brown" type="submit">Salvar alterações</button>
-      </form>
-    </section>
-    <p id="editor-status" role="status" aria-live="polite"></p>
-  </div>
-</dialog>
-<script>
-(() => {
-  const dialog = document.querySelector('#editor-sonhos');
-  const trigger = document.querySelector('#editor-trigger');
-  const login = document.querySelector('#editor-login');
-  const controls = document.querySelector('#editor-controls');
-  const form = document.querySelector('#editor-product');
-  const select = document.querySelector('#editor-products');
-  const preview = document.querySelector('#editor-preview');
-  const status = document.querySelector('#editor-status');
-  let products = [];
-  let selected = null;
-  let session = false;
 
-  function report(message) { status.textContent = message; }
-
-  let editorToken = null;
-  async function request(payload) {
-    const result = await sonhosRequest('editor', { ...payload, token: editorToken });
-    if (payload.action === 'login') editorToken = result.token;
-    return result;
-  }
-
-  function edit(product) {
-    selected = product;
-    form.reset();
-    form.elements.name.value = product?.name ?? '';
-    form.elements.category.selectedIndex = 0;
-    if (product) form.elements.category.value = product.category;
-    form.elements.price.value = product?.price ?? '';
-    form.elements.description.value = product?.description ?? '';
-    form.elements.active.checked = product?.active ?? true;
-    form.elements.available.checked = product?.available ?? true;
-    preview.hidden = !product?.main_image;
-    if (product?.main_image) preview.src = product.main_image;
-    else preview.removeAttribute('src');
-    form.hidden = false;
-  }
-
-  async function list(id) {
-    const result = await request({ action: 'list' });
-    products = result.products;
-    form.elements.category.replaceChildren(...result.categories.map(c => new Option(c, c)));
-    select.replaceChildren(new Option('Selecione um produto', ''), ...products.map(p =>
-      new Option(p.name + (p.active ? '' : ' · oculto'), p.id)
-    ));
-    login.hidden = true;
-    controls.hidden = false;
-    session = true;
-    if (id) {
-      select.value = id;
-      const product = products.find(p => p.id === id);
-      if (product) edit(product);
-    }
-  }
-
-  function showLogin() {
-    session = false;
-    editorToken = null;
-    form.hidden = true;
-    controls.hidden = true;
-    login.hidden = false;
-  }
-
-  async function handleError(error, preserveStatus = false) {
-    if (error.status === 401) showLogin();
-    if (!preserveStatus) report(error.status ? error.message : 'Não foi possível conectar ao Supabase. Confira a internet e tente novamente.');
-  }
-
-  trigger.addEventListener('click', async () => {
-    report('');
-    dialog.showModal();
-    if (!editorToken) {
-      login.elements.username.focus();
-      return;
-    }
-    try { await list(session ? selected?.id : null); }
-    catch (error) { await handleError(error, error.status === 401); }
-  });
-  dialog.querySelector('.editor-close').addEventListener('click', () => dialog.close());
-
-  login.addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = login.querySelector('[type=submit]');
-    button.disabled = true;
-    report('Entrando…');
-    try {
-      await request({ action: 'login', username: login.elements.username.value, password: login.elements.password.value });
-      login.reset();
-      await list();
-      report('');
-    } catch (error) { await handleError(error); }
-    finally { button.disabled = false; }
-  });
-
-  select.addEventListener('change', () => {
-    const product = products.find(p => p.id === select.value);
-    if (product) edit(product);
-    else form.hidden = true;
-    report('');
-  });
-  document.querySelector('#editor-new').addEventListener('click', () => {
-    select.value = '';
-    edit(null);
-    form.elements.name.focus();
-    report('');
-  });
-  document.querySelector('#editor-logout').addEventListener('click', async () => {
-    try { await request({ action: 'logout' }); showLogin(); report('Sessão encerrada.'); }
-    catch (error) { await handleError(error); }
-  });
-
-  async function makeWebP(file) {
-    if (file.size > 12_000_000) throw new Error('Selecione uma imagem de até 12 MB.');
-    let bitmap;
-    try { bitmap = await createImageBitmap(file); }
-    catch (_) { throw new Error('Use uma imagem JPG, PNG ou WebP válida.'); }
-    try {
-      const canvas = document.createElement('canvas');
-      const ratio = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
-      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      let encoded = canvas.toDataURL('image/webp', 0.82);
-      if (encoded.length > 480024) encoded = canvas.toDataURL('image/webp', 0.65);
-      if (encoded.length > 480024 || !encoded.startsWith('data:image/webp;')) {
-        throw new Error('Não foi possível preparar esta foto. Selecione uma imagem menor.');
-      }
-      return encoded;
-    } finally { bitmap.close(); }
-  }
-
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = form.querySelector('[type=submit]');
-    button.disabled = true;
-    report('Salvando…');
-    try {
-      const fields = form.elements;
-      const file = fields.photo.files[0];
-      const photo = file ? await makeWebP(file) : null;
-      const result = await request({ action: 'save', id: selected?.id, version: selected?.version, photo,
-        product: { name: fields.name.value, category: fields.category.value, price: fields.price.value,
-          description: fields.description.value, active: fields.active.checked, available: fields.available.checked } });
-      selected = result.product;
-      const index = products.findIndex(p => p.id === selected.id);
-      if (index < 0) products.push(selected);
-      else products[index] = selected;
-      if (index < 0) select.add(new Option(selected.name, selected.id));
-      const option = Array.from(select.options).find(item => item.value === selected.id);
-      if (option) option.textContent = selected.name + (selected.active ? '' : ' · oculto');
-      select.value = selected.id;
-      edit(selected);
-      report('Alterações salvas.');
-      window.dispatchEvent(new Event('sonhos:refresh-catalog'));
-    } catch (error) {
-      if (error.status) await handleError(error);
-      else report(error.message || 'Não foi possível salvar. Tente novamente.');
-    } finally { button.disabled = false; }
-  });
-})();
-</script>
 </div>
 <template id="screen-pedidos">
-  <header class="shop-header"><div class="shop-container">
-    <a href="/">Sonhos Floricultura</a>
-    <button id="logout" type="button" class="shop-button alt" hidden>Sair</button>
+  <header class="admin-chrome"><div class="shop-container">
+    <a href="/" class="admin-brand"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 12c-6 0-9-4-6-7 2-2 5 0 6 3 1-3 4-5 6-3 3 3 0 7-6 7Zm0 0v9m0-3c-5 0-7-2-7-4 4 0 6 1 7 4Zm0 0c5 0 7-2 7-4-4 0-6 1-7 4Z"/></svg>Sonhos Floricultura</a>
+    <div class="admin-top-actions"><a href="/">Ver loja</a><button id="logout" type="button" class="shop-button alt" hidden>Sair</button></div>
   </div></header>
   <main class="shop-container shop-flow">
-    <h1>Pedidos da Sonhos</h1>
+    <div class="admin-heading"><div><h1>Painel de gerenciamento</h1><p>Sonhos Floricultura · Serra do Salitre</p></div></div>
     <p id="feedback" role="status" hidden></p>
     <form id="login" class="shop-box shop-narrow shop-flow">
-      <h2>Entrar</h2>
-      <label>Usuário do editor <input name="username" autocomplete="username" maxlength="100" required></label>
+      <h2>Acesso da equipe</h2><p class="admin-login-note">Use seu usuário e senha da Sonhos Floricultura.</p>
+      <label>Usuário <input name="username" autocomplete="username" maxlength="100" required></label>
       <label>Senha <input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="shop-button" type="submit">Acessar pedidos</button>
+      <button class="shop-button" type="submit">Entrar no painel</button>
     </form>
     <section id="panel" class="shop-flow" hidden>
       <p id="test-mode" class="shop-notice" hidden>Ambiente de teste</p>
       <div class="shop-row shop-spread">
-        <div class="shop-row" aria-label="Áreas do painel">
+        <div class="admin-nav" role="group" aria-label="Áreas do painel">
           <button type="button" class="shop-button" data-section="list" aria-pressed="true">Pedidos</button>
+          <button type="button" class="shop-button alt" data-section="catalog-admin" aria-pressed="false">Produtos</button>
+          <button type="button" class="shop-button alt" data-section="store-admin" aria-pressed="false">Loja</button>
           <button type="button" class="shop-button alt" data-section="alerts" aria-pressed="false">Notificações <span id="alert-count"></span></button>
           <button type="button" class="shop-button alt" data-section="payments" aria-pressed="false">Mercado Pago</button>
           <button type="button" class="shop-button alt" data-section="shipping" aria-pressed="false">Taxas de entrega</button>
@@ -3326,6 +3273,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
         <button type="button" class="shop-button alt" id="reload">Atualizar</button>
       </div>
       <section id="list" class="shop-flow">
+        <div class="admin-section-head"><div><h2>Pedidos</h2><p>Acompanhe recebimentos e entregas.</p></div><button id="new-order" type="button" class="shop-button">Novo pedido</button></div>
         <div class="shop-stats">
           <div>Pagos e novos <strong id="count-new">0</strong></div>
           <div>Aguardando pagamento <strong id="count-waiting">0</strong></div>
@@ -3337,6 +3285,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
           <label>Recebimento <select name="mode"><option value="">Todos</option><option value="delivery">Entrega</option><option value="pickup">Retirada</option></select></label>
           <label>Pagamento <select name="payment"><option value="">Todos</option></select></label>
           <label>Andamento <select name="fulfillment"><option value="">Todos</option></select></label>
+          <label>Visualização <select name="archived"><option value="">Pedidos da loja</option><option value="yes">Arquivados</option></select></label>
         </form>
         <div id="orders" class="shop-orders"></div>
         <div class="shop-row" aria-label="Paginação">
@@ -3344,6 +3293,26 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
           <span id="page-number"></span>
           <button id="next" class="shop-button alt" type="button">Próxima</button>
         </div>
+      </section>
+      <section id="catalog-admin" class="shop-flow" hidden>
+        <div class="admin-section-head"><div><h2>Produtos</h2><p>Gerencie o catálogo da loja.</p></div><button id="product-new" class="shop-button" type="button">Novo produto</button></div>
+        <div class="shop-box admin-product-filters">
+          <label>Buscar produto<input id="product-search" type="search" placeholder="Nome ou categoria"></label>
+          <label>Visibilidade<select id="product-filter"><option value="current">No catálogo</option><option value="visible">Na vitrine</option><option value="hidden">Ocultos</option><option value="archived">Arquivados</option></select></label>
+        </div>
+        <div id="admin-products" class="admin-product-grid"></div>
+      </section>
+      <section id="store-admin" class="shop-flow" hidden>
+        <div class="admin-section-head"><div><h2>Informações da loja</h2><p>Os dados aparecem na vitrine e no atendimento do site.</p></div></div>
+        <form id="store-form" class="shop-box shop-flow">
+          <div class="admin-fields">
+            <label>WhatsApp com DDI<input name="whatsapp" type="tel" maxlength="22" required></label>
+            <label>Instagram<input name="instagram" type="url" maxlength="200" placeholder="https://www.instagram.com/"></label>
+          </div>
+          <label>Endereço de retirada<input name="address" maxlength="200" required></label>
+          <label>Aviso no rodapé<textarea name="notice" maxlength="300" rows="3" placeholder="Horários especiais ou orientações para a retirada"></textarea></label>
+          <div><button type="submit" class="shop-button">Salvar informações</button></div>
+        </form>
       </section>
       <section id="alerts" class="shop-box shop-flow" hidden>
         <div class="shop-row shop-spread"><h2>Notificações</h2><button id="mark-read" class="shop-button alt" type="button">Marcar como lidas</button></div>
@@ -3396,16 +3365,63 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
       </section>
     </section>
   </main>
-  <dialog id="orders-detail-dialog" class="shop-box">
-    <div class="shop-row shop-spread"><h2 id="detail-title">Detalhes do pedido</h2><form method="dialog"><button class="shop-button alt">Fechar</button></form></div>
+  <dialog id="product-dialog" class="shop-box admin-dialog" aria-labelledby="product-title">
+    <div class="shop-row shop-spread"><h2 id="product-title">Produto</h2><form method="dialog"><button class="shop-button alt">Fechar</button></form></div>
+    <form id="product-form" class="shop-flow">
+      <label>Nome<input name="name" maxlength="180" required></label>
+      <div class="admin-fields">
+        <label>Categoria<select name="category" required></select></label>
+        <label>Preço em R$<input name="price" type="number" min="0" max="99999" step="0.01" inputmode="decimal" placeholder="A consultar"></label>
+      </div>
+      <label>Descrição<textarea name="description" maxlength="1600" rows="3"></textarea></label>
+      <div class="admin-photo"><img id="product-preview" width="88" height="88" alt="Foto do produto" hidden>
+        <label>Foto principal<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      </div>
+      <div class="admin-checks"><label><input name="active" type="checkbox"> Mostrar na vitrine</label><label><input name="available" type="checkbox"> Disponível para pedido</label></div>
+      <p id="product-status" role="status" class="shop-muted" hidden></p>
+      <div class="shop-row"><button class="shop-button" type="submit">Salvar produto</button><button class="shop-button alt admin-danger" id="archive-product" type="button" hidden>Arquivar</button></div>
+    </form>
+  </dialog>
+  <dialog id="order-form-dialog" class="shop-box admin-dialog" aria-labelledby="order-form-title">
+    <div class="shop-row shop-spread"><h2 id="order-form-title">Cadastrar pedido</h2><form method="dialog"><button class="shop-button alt">Fechar</button></form></div>
+    <form id="admin-order-form" class="shop-flow">
+      <div class="admin-fields">
+        <label>Nome do cliente<input name="name" maxlength="80" required></label>
+        <label>Telefone<input name="phone" type="tel" maxlength="22" required></label>
+        <label>Recebimento<select name="mode"><option value="pickup">Retirada</option><option value="delivery">Entrega</option></select></label>
+        <label>Data<input name="date" type="date" required></label>
+        <label>Período<select name="period"><option value="manha">Manhã</option><option value="tarde">Tarde</option></select></label>
+        <label id="admin-order-method">Pagamento<select name="method"><option value="pix">Pix</option><option value="card">Cartão</option></select></label>
+      </div>
+      <fieldset id="admin-delivery-fields" class="admin-fields" hidden><legend>Dados da entrega</legend>
+        <label>Destinatário<input name="rn" maxlength="80" data-required></label>
+        <label>Telefone do destinatário<input name="rt" type="tel" maxlength="22" data-required></label>
+        <label>Rua<input name="ru" maxlength="100" data-required></label>
+        <label>Número<input name="nu" maxlength="14" data-required></label>
+        <label>Bairro<input name="ba" maxlength="80" data-required></label>
+        <label>Complemento<input name="comp" maxlength="50"></label>
+        <label>Referência<input name="ref" maxlength="90"></label>
+        <label id="admin-order-fee">Taxa em R$<input name="deliveryFee" type="number" min="0" max="1000" step="0.01" placeholder="Usar a taxa do bairro"></label>
+        <label class="admin-inline"><input name="anon" type="checkbox"> Entrega anônima</label>
+      </fieldset>
+      <fieldset id="admin-order-items"><legend>Produtos</legend>
+        <div id="admin-lines" class="shop-flow"></div><button id="add-order-line" type="button" class="shop-button alt">Adicionar produto</button>
+      </fieldset>
+      <label>Mensagem do cartão<textarea name="note" maxlength="600" rows="3"></textarea></label>
+      <p id="admin-order-status" class="shop-muted" role="status" hidden></p>
+      <button type="submit" class="shop-button">Salvar pedido</button>
+    </form>
+  </dialog>
+  <dialog id="orders-detail-dialog" class="shop-box admin-dialog">
+    <div class="shop-row shop-spread"><h2 id="admin-detail-title">Detalhes do pedido</h2><form method="dialog"><button class="shop-button alt">Fechar</button></form></div>
     <div id="detail-body" class="shop-flow"></div>
   </dialog>
 </template>
 
 <script>
 if (document.documentElement.dataset.screen === "pedidos") {
-  document.title = "Pedidos · Sonhos Floricultura";
-  document.body.classList.add('shop-page');
+  document.title = "Painel · Sonhos Floricultura";
+  document.body.classList.add('shop-page', 'admin-page');
   const content = document.getElementById('screen-pedidos').content.cloneNode(true);
   if (location.protocol === 'file:') {
     content.querySelectorAll('a[href="/"]').forEach(link => link.href = '?tela=loja');
@@ -3429,6 +3445,7 @@ if (document.documentElement.dataset.screen === "pedidos") {
   let zones = [];
   let requestId = 0;
   let debounce;
+  let loggedIn = false;
 
   function feedback(message = '', error = false) {
     const status = $('feedback');
@@ -3437,11 +3454,20 @@ if (document.documentElement.dataset.screen === "pedidos") {
     status.textContent = message;
   }
   function session(open) {
+    loggedIn = open;
     login.hidden = open;
     panel.hidden = !open;
     $('logout').hidden = !open;
     if (!open) {
       detail.close();
+      $('product-dialog').close();
+      $('order-form-dialog').close();
+      $('product-form').reset();
+      $('admin-order-form').reset();
+      $('store-form').reset();
+      $('admin-products').replaceChildren();
+      products = [];
+      storeRevision = undefined;
       $('detail-body').replaceChildren();
       $('orders').replaceChildren();
       $('events').replaceChildren();
@@ -3453,7 +3479,7 @@ if (document.documentElement.dataset.screen === "pedidos") {
     }
   }
   function handle(error) {
-    if (error.status === 401) session(false);
+    if (error.status === 401) { ++requestId; session(false); }
     feedback(error.message, true);
   }
   function pill(value, labels) {
@@ -3473,7 +3499,7 @@ if (document.documentElement.dataset.screen === "pedidos") {
     $('orders').innerHTML = orders.map(order => `
       <article class="shop-box shop-order">
         <div><strong>${esc(order.customer.name)}</strong><span class="shop-small">#${esc(order.id.slice(0, 8))} · ${s.time(order.created_at)}</span></div>
-        <div><strong>${s.currency(order.total_cents)}</strong><span class="shop-small">${s.mode[order.mode]} · ${s.date(order.due_date)} · ${s.period[order.period]}</span></div>
+        <div><strong>${order.customer.feePending || order.items.some(item => item.unitCents == null) ? 'Valor a confirmar' : s.currency(order.total_cents)}</strong><span class="shop-small">${s.mode[order.mode]} · ${s.date(order.due_date)} · ${s.period[order.period]}</span></div>
         <div>${pill(order.payment_status, s.payment)}${pill(order.fulfillment_status, s.fulfillment)}</div>
         <button class="shop-button alt" type="button" data-open="${esc(order.id)}">Detalhes</button>
       </article>`).join('') || '<p class="shop-box shop-muted">Nenhum pedido encontrado.</p>';
@@ -3490,11 +3516,12 @@ if (document.documentElement.dataset.screen === "pedidos") {
       if (!silent) feedback();
     } catch (error) {
       if (id !== requestId) return;
-      if (silent && error.status === 401) session(false);
+      if (silent && error.status === 401 && !loggedIn) session(false);
       else handle(error);
     }
   }
   function actionFor(order) {
+    if (order.archived_at) return [];
     if (order.fulfillment_status === 'new' && ['awaiting', 'rejected', 'cancelled', 'refunded', 'charged_back'].includes(order.payment_status)) {
       return ['cancelled', 'Cancelar pedido'];
     }
@@ -3514,7 +3541,7 @@ if (document.documentElement.dataset.screen === "pedidos") {
     const wa = phone.length >= 12 && phone.startsWith('55') ? phone : '55' + phone;
     const message = 'Olá, ' + c.name + '! Aqui é da Sonhos Floricultura. Pedido #' + id + ': ' +
       (order.fulfillment_status === 'new' ? s.payment[order.payment_status] : s.fulfillment[order.fulfillment_status]) + '.';
-    $('detail-title').textContent = 'Pedido #' + id;
+    $('admin-detail-title').textContent = 'Pedido #' + id;
     $('detail-body').innerHTML = `
       <p>${s.mode[order.mode]} · ${s.date(order.due_date)} · ${s.period[order.period]}</p>
       <div class="shop-row">${pill(order.payment_status, s.payment)}${pill(order.fulfillment_status, s.fulfillment)}</div>
@@ -3522,14 +3549,19 @@ if (document.documentElement.dataset.screen === "pedidos") {
       ${order.mode === 'delivery' ? `<p><b>Destinatário</b><br>${esc(c.recipient)} · ${esc(c.recipientPhone)}<br>
         ${esc(c.street)}, ${esc(c.number)} · ${esc(c.neighborhood)}${c.complement ? ' · ' + esc(c.complement) : ''}<br>
         ${esc(c.reference)}${c.anonymous ? '<br>Entrega anônima' : ''}</p>` : ''}
-      ${c.note ? `<p><b>Mensagem do cartão</b><br>${esc(c.note).replace(/\n/g, '<br>')}</p>` : ''}
-      <ul class="shop-plains">${order.items.map(item => `<li>${item.qty} × ${esc(item.name)} · ${s.currency(item.unitCents * item.qty)}</li>`).join('')}</ul>
-      <p>Produtos ${s.currency(order.subtotal_cents)} · Entrega ${s.currency(order.delivery_cents)}<br>
-        <strong>Total ${s.currency(order.total_cents)}</strong> · ${order.payment_method === 'pix' ? 'Pix' : 'Cartão'}
+      ${c.note ? `<p><b>Mensagem do cartão</b><br>${esc(c.note).replace(/\n/g, '<br>')}</p><div><button type="button" class="shop-button alt" data-admin-order="copy">Copiar mensagem</button></div>` : ''}
+      <ul class="shop-plains">${order.items.map(item => `<li>${item.qty} × ${esc(item.name)} · ${item.unitCents == null ? 'A consultar' : s.currency(item.unitCents * item.qty)}</li>`).join('')}</ul>
+      <p>Produtos ${s.currency(order.subtotal_cents)} · Entrega ${c.feePending ? 'a confirmar' : s.currency(order.delivery_cents)}<br>
+        <strong>${c.feePending || order.items.some(item => item.unitCents == null) ? 'Valor parcial' : 'Total'} ${s.currency(order.total_cents)}</strong> · ${order.payment_method === 'pix' ? 'Pix' : 'Cartão'}
         ${order.payment_id ? '<br><small>Mercado Pago #' + esc(order.payment_id) + '</small>' : ''}</p>
       <div class="shop-row">${status ? `<button class="shop-button" type="button" data-transition="${status}">${label}</button>` : ''}
       <a class="shop-button alt" href="https://wa.me/${wa}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener noreferrer">Avisar cliente no WhatsApp</a></div>
-      <p id="detail-feedback" role="status" class="shop-error"></p>
+      <div class="shop-row">
+        ${!order.archived_at ? '<button type="button" class="shop-button alt" data-admin-order="edit">Editar dados</button>' : ''}
+        ${!order.archived_at && order.channel !== 'online' && order.payment_status === 'awaiting' && order.fulfillment_status === 'new' ? '<button type="button" class="shop-button alt" data-admin-order="paid">Confirmar pagamento recebido</button>' : ''}
+        ${order.archived_at || ['done', 'cancelled'].includes(order.fulfillment_status) ? '<button type="button" class="shop-button alt admin-danger" data-admin-order="archive">' + (order.archived_at ? 'Restaurar pedido' : 'Arquivar pedido') + '</button>' : ''}
+      </div>
+      <p id="detail-feedback"  role="status" class="shop-error"></p>
       <div><h3>Histórico</h3><ol id="history" class="shop-events"><li>Carregando…</li></ol></div>`;
     if (!detail.open) detail.showModal();
 
@@ -3550,6 +3582,7 @@ if (document.documentElement.dataset.screen === "pedidos") {
       }
     });
 
+    $('detail-body').querySelectorAll('[data-admin-order]').forEach(button => button.addEventListener('click', () => orderAction(button, order)));
     const historyElement = $('history');
     try {
       const history = await s.request('history', { id: order.id });
@@ -3631,7 +3664,7 @@ if (document.documentElement.dataset.screen === "pedidos") {
     zones = await s.request('zones', {});
     $('zones').innerHTML = zones.map((zone, index) => `<div class="shop-row shop-spread">
       <span><strong>${esc(zone.label)}</strong> · ${s.currency(zone.fee_cents)} · ${zone.active ? 'Ativo' : 'Inativo'}</span>
-      <button type="button" class="shop-button alt" data-zone="${index}">Editar</button></div>`).join('') ||
+      <div class="shop-row"><button type="button" class="shop-button alt" data-zone="${index}">Editar</button><button type="button" class="shop-button alt admin-danger" data-zone-delete="${index}">Excluir</button></div></div>`).join('') ||
       '<p class="shop-muted">Cadastre o primeiro bairro atendido.</p>';
   }
   login.addEventListener('submit', async event => {
@@ -3657,6 +3690,19 @@ if (document.documentElement.dataset.screen === "pedidos") {
     const section = event.target.closest('[data-section]');
     const item = event.target.closest('[data-open]');
     const zone = event.target.closest('[data-zone]');
+    const removeZone = event.target.closest('[data-zone-delete]');
+    if (removeZone) {
+      const record = zones[Number(removeZone.dataset.zoneDelete)];
+      if (!record || !confirm('Excluir a taxa do bairro ' + record.label + '?')) return;
+      removeZone.disabled = true;
+      try {
+        await s.request('delete-zone', { label: record.label });
+        await loadZones();
+        feedback('Bairro removido.');
+      } catch (error) { handle(error); }
+      finally { removeZone.disabled = false; }
+      return;
+    }
     if (item) return openOrder(orders.find(order => order.id === item.dataset.open));
     if (zone) {
       const record = zones[Number(zone.dataset.zone)];
@@ -3671,6 +3717,12 @@ if (document.documentElement.dataset.screen === "pedidos") {
       button.classList.toggle('alt', !selected);
       button.setAttribute('aria-pressed', selected);
       $(button.dataset.section).hidden = !selected;
+    }
+    if (section.dataset.section === 'catalog-admin' || section.dataset.section === 'store-admin') {
+      try {
+        if (section.dataset.section === 'catalog-admin') await loadProductList();
+        else await loadStoreForm();
+      } catch (error) { handle(error); }
     }
     if (section.dataset.section === 'payments') {
       try { await loadPayments(); } catch (error) { handle(error); }
@@ -3699,7 +3751,12 @@ if (document.documentElement.dataset.screen === "pedidos") {
   });
   $('prev').onclick = () => { offset = Math.max(0, offset - 30); refresh(); };
   $('next').onclick = () => { offset += 30; refresh(); };
-  $('reload').onclick = () => refresh();
+  $('reload').onclick = async () => {
+    const active = panel.querySelector('[data-section][aria-pressed="true"]').dataset.section;
+    const reload = { list: refresh, alerts: refresh, 'catalog-admin': loadProductList,
+      'store-admin': loadStoreForm, shipping: loadZones, payments: loadPayments }[active];
+    try { await reload(); } catch (error) { handle(error); }
+  };
   filters.addEventListener('input', () => {
     clearTimeout(debounce);
     debounce = setTimeout(() => { offset = 0; refresh(); }, 200);
@@ -3709,19 +3766,298 @@ if (document.documentElement.dataset.screen === "pedidos") {
     for (const [value, label] of Object.entries(labels)) filters.elements[key].add(new Option(label, value));
   }
   if (local) {
-    session(true);
-    $('logout').hidden = true;
-    $('reload').hidden = true;
-    $('zone-form').hidden = true;
-    $('orders').textContent = 'Os pedidos aparecem aqui após a publicação.';
-    $('zones').textContent = 'Cadastre as taxas no painel publicado.';
-    $('prev').disabled = true;
-    $('next').disabled = true;
-    panel.querySelector('[data-section=payments]').click();
+    login.querySelectorAll('input, button').forEach(field => { field.disabled = true; });
+    feedback('Prévia local. O login e o banco de dados ficam disponíveis no endereço publicado com o pacote completo.');
     return;
   }
+  const productDialog = $('product-dialog');
+  const productForm = $('product-form');
+  const orderDialog = $('order-form-dialog');
+  const orderForm = $('admin-order-form');
+  const storeForm = $('store-form');
+  const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+  let products = [];
+  let categories = [];
+  let selectedProduct;
+  let selectedOrder;
+  let orderDraft;
+  let storeRevision;
+  let productLoad = 0;
+
+  function showFieldStatus(id, message = '', error = false) {
+    const field = $(id);
+    field.hidden = !message;
+    field.textContent = message;
+    field.classList.toggle('shop-error', error);
+  }
+  function formBusy(form, busy) {
+    form.querySelectorAll('button').forEach(button => { button.disabled = busy; });
+  }
+  function showFormError(id, error) {
+    if (error.status === 401) handle(error);
+    else showFieldStatus(id, error.message, true);
+  }
+  function searchKey(value) {
+    return String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  }
+  function drawProducts() {
+    const needle = searchKey($('product-search').value);
+    const scope = $('product-filter').value;
+    const filtered = products.filter(product => {
+      if (!searchKey(product.name + ' ' + product.category).includes(needle)) return false;
+      if (scope === 'archived') return product.archived;
+      return !product.archived && (scope === 'current' || (product.active !== false) === (scope === 'visible'));
+    });
+    $('admin-products').innerHTML = filtered.map(product => {
+      const image = sonhosPhoto(product.main_image);
+      const price = product.price == null || product.price === '' ? 'A consultar' : window.SF.BRL.format(product.price);
+      const status = product.archived ? 'Arquivado' : product.active === false ? 'Oculto' : product.available === false ? 'Indisponível' : 'Na vitrine';
+      return `<button type="button" class="shop-box admin-product" data-product="${esc(product.id)}">
+        ${image ? `<img src="${esc(image)}" alt="" loading="lazy" width="70" height="70">` : '<span class="admin-placeholder"></span>'}
+        <span><strong>${esc(product.name)}</strong><small>${esc(product.category)} · ${esc(price)}</small>
+        <span class="shop-pill ${status === 'Na vitrine' ? 'approved' : 'awaiting'}">${status}</span></span>
+      </button>`;
+    }).join('') || '<p class="shop-box shop-muted">Nenhum produto encontrado.</p>';
+  }
+  async function loadProductList() {
+    const ticket = ++productLoad;
+    const result = await s.request('products', {});
+    if (!loggedIn || ticket !== productLoad) return;
+    products = result.products.sort((first, second) => collator.compare(first.name, second.name));
+    categories = result.categories || [];
+    drawProducts();
+  }
+  function editProduct(product, show = true) {
+    selectedProduct = product;
+    productForm.reset();
+    const fields = productForm.elements;
+    const options = new Set(categories);
+    if (product?.category) options.add(product.category);
+    fields.category.replaceChildren(...Array.from(options, category => new Option(category, category)));
+    if (product?.category) fields.category.value = product.category;
+    fields.name.value = product?.name ?? '';
+    fields.price.value = product?.price ?? '';
+    fields.description.value = product?.description ?? '';
+    fields.active.checked = product?.active !== false;
+    fields.available.checked = product?.available !== false;
+    fields.photo.required = !product;
+    const image = sonhosPhoto(product?.main_image);
+    const preview = $('product-preview');
+    preview.hidden = !image;
+    if (image) preview.src = image;
+    else preview.removeAttribute('src');
+    $('product-title').textContent = product ? 'Editar produto' : 'Novo produto';
+    $('archive-product').hidden = !product;
+    $('archive-product').textContent = product?.archived ? 'Restaurar produto' : 'Arquivar produto';
+    showFieldStatus('product-status');
+    if (show && !productDialog.open) productDialog.showModal();
+  }
+  $('product-search').addEventListener('input', drawProducts);
+  $('product-filter').addEventListener('change', drawProducts);
+  $('admin-products').addEventListener('click', event => {
+    const button = event.target.closest('[data-product]');
+    if (button) editProduct(products.find(product => String(product.id) === button.dataset.product));
+  });
+  $('product-new').onclick = async () => {
+    try {
+      if (!categories.length) await loadProductList();
+      if (loggedIn) editProduct(null);
+    } catch (error) { handle(error); }
+  };
+  async function makeWebP(file) {
+    if (file.size > 12_000_000) throw new Error('Selecione uma imagem de até 12 MB.');
+    let bitmap;
+    try { bitmap = await createImageBitmap(file); }
+    catch (_) { throw new Error('Use uma imagem JPG, PNG ou WebP válida.'); }
+    try {
+      const canvas = document.createElement('canvas');
+      const ratio = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      let encoded = canvas.toDataURL('image/webp', 0.82);
+      if (encoded.length > 480024) encoded = canvas.toDataURL('image/webp', 0.65);
+      if (encoded.length > 480024 || !encoded.startsWith('data:image/webp;')) {
+        throw new Error('Não foi possível preparar esta foto. Selecione uma imagem menor.');
+      }
+      return encoded;
+    } finally { bitmap.close(); }
+  }
+
+  productForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const fields = productForm.elements;
+    const selected = selectedProduct;
+    formBusy(productForm, true);
+    showFieldStatus('product-status', 'Salvando…');
+    try {
+      const file = fields.photo.files[0];
+      const photo = file ? await makeWebP(file) : null;
+      const data = await s.request('save-product', {
+        id: selected?.id, version: selected?.version, photo,
+        product: { name: fields.name.value, category: fields.category.value, price: fields.price.value,
+          description: fields.description.value, active: fields.active.checked, available: fields.available.checked }
+      });
+      if (!loggedIn) return;
+      const product = data.product;
+      products = products.filter(old => String(old.id) !== String(product.id));
+      products.push(product);
+      products.sort((first, second) => collator.compare(first.name, second.name));
+      drawProducts();
+      if (productDialog.open) editProduct(product, false);
+      showFieldStatus('product-status', 'Produto salvo.');
+      feedback('Produto salvo.');
+    } catch (error) { showFormError('product-status', error); }
+    finally { formBusy(productForm, false); }
+  });
+  $('archive-product').onclick = async () => {
+    const product = selectedProduct;
+    if (!product || (!product.archived && !confirm('Remover este produto da vitrine? Você pode restaurá-lo em Arquivados.'))) return;
+    formBusy(productForm, true);
+    try {
+      await s.request('archive-product', { id: product.id, archive: !product.archived });
+      product.archived = !product.archived;
+      drawProducts();
+      productDialog.close();
+      feedback(product.archived ? 'Produto arquivado.' : 'Produto restaurado.');
+    } catch (error) { showFormError('product-status', error); }
+    finally { formBusy(productForm, false); }
+  };
+
+  async function loadStoreForm() {
+    storeRevision = undefined;
+    const fields = Array.from(storeForm.elements);
+    fields.forEach(field => { field.disabled = true; });
+    const { info } = await s.request('info');
+    if (!loggedIn) return;
+    storeRevision = info.revision;
+    for (const name of ['whatsapp', 'instagram', 'address', 'notice']) storeForm.elements[name].value = info[name];
+    fields.forEach(field => { field.disabled = false; });
+  }
+  storeForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (storeRevision === undefined) return;
+    formBusy(storeForm, true);
+    try {
+      const info = await s.request('save-info', { ...Object.fromEntries(new FormData(storeForm)), revision: storeRevision });
+      storeRevision = info.revision;
+      feedback('Informações da loja salvas.');
+    } catch (error) { handle(error); }
+    finally { formBusy(storeForm, false); }
+  });
+
+  function deliveryFields() {
+    const delivery = orderForm.elements.mode.value === 'delivery';
+    $('admin-delivery-fields').hidden = !delivery;
+    $('admin-delivery-fields').querySelectorAll('[data-required]').forEach(input => { input.required = delivery; });
+  }
+  function addOrderLine() {
+    if ($('admin-lines').children.length >= 30) return;
+    const row = document.createElement('div');
+    row.className = 'admin-line';
+    row.innerHTML = '<label>Produto<select name="item" required></select></label><label>Qtd.<input name="qty" type="number" min="1" max="20" step="1" value="1" required></label><button type="button" class="shop-button alt admin-danger" aria-label="Remover item">×</button>';
+    const list = row.querySelector('select');
+    list.add(new Option('Selecione', ''));
+    for (const product of products.filter(item => !item.archived && item.active !== false && item.available !== false)) {
+      list.add(new Option(product.name, product.id));
+    }
+    row.querySelector('button').onclick = () => {
+      if ($('admin-lines').children.length > 1) row.remove();
+    };
+    $('admin-lines').append(row);
+  }
+  function editOrder(order) {
+    selectedOrder = order;
+    orderForm.reset();
+    const fields = orderForm.elements;
+    fields.mode.disabled = Boolean(order);
+    $('admin-order-method').hidden = Boolean(order);
+    $('admin-order-fee').hidden = Boolean(order);
+    $('admin-order-items').hidden = Boolean(order);
+    $('admin-lines').replaceChildren();
+    if (order) {
+      const customer = order.customer;
+      const data = { name: customer.name, phone: customer.phone,
+        mode: order.mode, date: String(order.due_date).slice(0, 10), period: order.period,
+        rn: customer.recipient, rt: customer.recipientPhone, ru: customer.street, nu: customer.number,
+        ba: customer.neighborhood, comp: customer.complement, ref: customer.reference, note: customer.note };
+      for (const [key, value] of Object.entries(data)) fields[key].value = value ?? '';
+      fields.anon.checked = Boolean(customer.anonymous);
+    } else {
+      fields.date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' }).format(new Date());
+      orderDraft = window.SonhosOnline.access();
+      addOrderLine();
+    }
+    deliveryFields();
+    $('order-form-title').textContent = order ? 'Editar dados do pedido' : 'Cadastrar pedido';
+    showFieldStatus('admin-order-status');
+    orderDialog.showModal();
+  }
+  $('new-order').onclick = async () => {
+    try {
+      await loadProductList();
+      if (loggedIn) editOrder(null);
+    } catch (error) { handle(error); }
+  };
+  $('add-order-line').onclick = addOrderLine;
+  orderForm.elements.mode.addEventListener('change', deliveryFields);
+  orderForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(orderForm));
+    const payload = { mode: orderForm.elements.mode.value, date: data.date, period: data.period, method: data.method,
+      customer: { ...data, anon: orderForm.elements.anon.checked }, neighborhood: data.ba };
+    const order = selectedOrder;
+    if (order) Object.assign(payload, { id: order.id, revision: order.admin_revision });
+    else Object.assign(payload, orderDraft, {
+      items: Array.from($('admin-lines').children, row => ({
+        id: row.querySelector('select').value, qty: Number(row.querySelector('input').value)
+      })),
+      deliveryFee: data.deliveryFee === '' ? '' : Math.round(Number(data.deliveryFee) * 100)
+    });
+    formBusy(orderForm, true);
+    try {
+      await s.request(order ? 'edit-order' : 'create-manual', payload);
+      orderDialog.close();
+      await refresh(true);
+      feedback(order ? 'Dados do pedido atualizados.' : 'Pedido cadastrado.');
+    } catch (error) { showFormError('admin-order-status', error); }
+    finally { formBusy(orderForm, false); }
+  });
+
+  async function orderAction(button, order) {
+    const action = button.dataset.adminOrder;
+    if (action === 'edit') { detail.close(); editOrder(order); return; }
+    if (action === 'copy') {
+      try { await navigator.clipboard.writeText(order.customer.note); button.textContent = 'Mensagem copiada'; }
+      catch { $('detail-feedback').textContent = 'Selecione a mensagem do cartão e copie o texto.'; }
+      return;
+    }
+    if (action === 'paid' && !confirm('O pagamento deste pedido já foi recebido fora do site?')) return;
+    if (action === 'archive' && !order.archived_at && !confirm('Arquivar este pedido? O histórico fica disponível em Arquivados.')) return;
+    button.disabled = true;
+    try {
+      await s.request(action === 'paid' ? 'mark-paid' : 'archive-order', {
+        id: order.id, revision: order.admin_revision, archive: !order.archived_at
+      });
+      detail.close();
+      await refresh(true);
+      feedback(action === 'paid' ? 'Pagamento confirmado.' : order.archived_at ? 'Pedido restaurado.' : 'Pedido arquivado.');
+    } catch (error) {
+      if (error.status === 401) handle(error);
+      else $('detail-feedback').textContent = error.message;
+    } finally { button.disabled = false; }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && loggedIn) refresh(true);
+  });
+
   refresh(true);
-  setInterval(() => { if (!document.hidden && !panel.hidden) refresh(true); }, 10000);
+  setInterval(() => {
+    if (document.hidden || !loggedIn) return;
+    refresh(true);
+    if (!$('catalog-admin').hidden && !productDialog.open) loadProductList().catch(handle);
+  }, 10000);
 })();
 
 }
@@ -3754,6 +4090,10 @@ if (document.documentElement.dataset.screen === "acompanhar") {
   (() => {
   'use strict';
   const shop = window.SonhosShop;
+  shop.request('info').then(result => {
+    const contact = document.querySelector('#track-pix + .shop-row a');
+    if (contact && result.info?.whatsapp) contact.href = 'https://wa.me/' + result.info.whatsapp;
+  }).catch(() => {});
   const $ = id => document.getElementById(id);
   const status = $('track-status');
   const reload = $('track-reload');
@@ -3775,7 +4115,8 @@ if (document.documentElement.dataset.screen === "acompanhar") {
     try {
       const order = await shop.request('track', { id, access });
       $('order-number').textContent = 'Pedido #' + order.id.slice(0, 8);
-      status.textContent = shop.payment[order.payment] + ' · ' + shop.currency(order.total);
+      status.textContent = shop.payment[order.payment] + ' · ' +
+        (order.feePending || order.pricePending ? 'Valor a confirmar com a loja' : shop.currency(order.total));
       $('track-fulfillment').hidden = false;
       $('track-fulfillment').textContent = shop.fulfillment[order.fulfillment];
       $('track-schedule').hidden = false;
@@ -3809,7 +4150,7 @@ if (document.documentElement.dataset.screen === "acompanhar") {
 
 <script>
 if (location.protocol === 'file:') {
-  document.querySelector('.shop-footer-orders').href = '?tela=pedidos';
+  document.querySelector('.shop-footer-orders').href = '?tela=painel';
 }
 </script></body>
 </html>

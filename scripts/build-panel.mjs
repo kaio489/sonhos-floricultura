@@ -36,4 +36,13 @@ edit("  refresh(true);\n  setInterval(() => {\n    if (document.hidden || !logge
   "  const workspace = window.SonhosManagement({ $, s, panel, filters, handle, feedback, refresh, loadProductList,\n    loadStoreForm, loadZones, loadPayments, resetOffset: () => { offset = 0; } });\n  refresh(true);\n  setInterval(() => {\n    if (document.hidden || !loggedIn) return;");
 edit("    const active = panel.querySelector('[data-section][aria-pressed=\"true\"]').dataset.section;\n    const reload = { list: refresh, alerts: refresh, 'catalog-admin': loadProductList,\n      'store-admin': loadStoreForm, shipping: loadZones, payments: loadPayments }[active];\n    try { await reload(); } catch (error) { handle(error); }",
   "    await workspace.reload();");
+edit("Foto principal<input name=\"photo\" type=\"file\" accept=\"image/jpeg,image/png,image/webp\">",
+  "Foto principal<input name=\"photo\" type=\"file\" accept=\"image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif\"><small>Fotos de até 40 MB são compactadas ao salvar.</small>");
+edit("    showFieldStatus('product-status', 'Salvando…');\n    try {\n      const file = fields.photo.files[0];\n      const photo = file ? await makeWebP(file) : null;",
+  "    const file = fields.photo.files[0];\n    showFieldStatus('product-status', file ? 'Compactando a foto…' : 'Salvando…');\n    try {\n      if (file) await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));\n      const photo = file ? await makeWebP(file) : null;\n      showFieldStatus('product-status', 'Salvando…');");
+const first = html.indexOf('  async function makeWebP(file) {');
+const last = html.indexOf("\n  productForm.addEventListener('submit'", first);
+if (first < 0 || last < 0) throw new Error('Editor de fotos não encontrado.');
+const encoder = readFileSync(new URL('./catalog-photo.js', import.meta.url), 'utf8');
+html = html.slice(0, first) + encoder + html.slice(last);
 writeFileSync(path, html);

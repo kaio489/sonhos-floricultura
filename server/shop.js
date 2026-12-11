@@ -723,6 +723,32 @@ async function listProducts(admin) {
   return { ...catalog, products: catalog.products.map(product => ({ ...product, archived: removed.has(String(product.id)) })) };
 }
 
+async function catalogPhoto(value) {
+  if (value === null) return null;
+  const max = 480024;
+  if (typeof value !== 'string' || value.length > max) fail(400, 'O tamanho da foto ultrapassou o limite.');
+  const match = /^data:image\/(webp|jpeg);base64,([a-z0-9+/]+={0,2})$/i.exec(value);
+  if (!match) fail(400, 'Selecione uma foto válida para o produto.');
+  if (match[1].toLowerCase() === 'webp') return value;
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) fail(400, 'Selecione uma foto JPEG válida.');
+  const { default: sharp } = await import('sharp');
+  try {
+    const image = sharp(bytes, { limitInputPixels: 1_440_000 }).autoOrient();
+    for (const side of [1200, 900, 640]) {
+      for (const quality of [80, 65, 50]) {
+        const converted = await image.clone().resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality }).toBuffer();
+        const encoded = 'data:image/webp;base64,' + converted.toString('base64');
+        if (encoded.length <= max) return encoded;
+      }
+    }
+  } catch {
+    fail(400, 'Não foi possível abrir a foto JPEG. Selecione a foto novamente.');
+  }
+  fail(400, 'Não foi possível compactar a foto para o catálogo.');
+}
+
 async function saveProduct(body, admin) {
   const input = body.product || {};
   const product = {
@@ -734,9 +760,8 @@ async function saveProduct(body, admin) {
     fail(400, 'Confira o nome, a categoria e o preço do produto.');
   }
   const id = text(body.id, 200) || undefined;
-  const photo = body.photo ?? null;
-  if ((!id && !photo) || (photo !== null && (typeof photo !== 'string' || photo.length > 480024 ||
-      !/^data:image\/webp;base64,[a-z0-9+/]+=*$/i.test(photo)))) fail(400, 'Selecione uma foto válida para o produto.');
+  const photo = await catalogPhoto(body.photo ?? null);
+  if (!id && !photo) fail(400, 'Selecione uma foto para o produto.');
   const archived = id ? (await archiveIds()).has(id) : false;
   const result = await editorRequest(admin, { action: 'save', id, version: body.version, photo, product });
   if (!result?.product?.id) fail(503, 'Não foi possível confirmar a gravação do produto.');

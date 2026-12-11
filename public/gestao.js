@@ -86,7 +86,21 @@
     const sidebar = document.createElement('nav');
     sidebar.className = 'gestao-sidebar';
     sidebar.setAttribute('aria-label','Menu do painel');
-    sidebar.innerHTML = groups.map(([label, tabs]) => `<div class="gestao-menu"><p>${label}</p>${tabs.map(sectionButton).join('')}</div>`).join('');
+    sidebar.innerHTML = `<button type="button" class="gestao-menu-toggle" aria-controls="gestao-menu-links" aria-expanded="false">
+      ${svg('overview')} <span>Menu do painel</span><strong></strong></button><div class="gestao-menu-links" id="gestao-menu-links">
+      ${groups.map(([label, tabs]) => `<div class="gestao-menu"><p>${label}</p>${tabs.map(sectionButton).join('')}</div>`).join('')}</div>`;
+    const menuToggle = sidebar.querySelector('.gestao-menu-toggle');
+    function toggleMenu(open) {
+      sidebar.classList.toggle('menu-open', open);
+      menuToggle.setAttribute('aria-expanded', String(open));
+    }
+    menuToggle.addEventListener('click', () => toggleMenu(menuToggle.getAttribute('aria-expanded') !== 'true'));
+    sidebar.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+        toggleMenu(false);
+        menuToggle.focus();
+      }
+    });
     panel.prepend(sidebar);
     $('reload').onclick = reload;
     const section = document.createElement('section');
@@ -114,8 +128,8 @@
     }
     function table(headers, rows, empty) {
       if (!rows.length) return `<p class="shop-box shop-muted">${empty}</p>`;
-      return `<div class="gestao-table"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
-        <tbody>${rows.map(cells=>`<tr>${cells.map(value=>`<td>${value}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      return `<div class="gestao-table"><table role="table"><thead role="rowgroup"><tr role="row">${headers.map(h=>`<th role="columnheader" scope="col">${h}</th>`).join('')}</tr></thead>
+        <tbody role="rowgroup">${rows.map(cells=>`<tr role="row">${cells.map((value,i)=>`<td role="cell"><span aria-hidden="true" class="gestao-cell-label">${headers[i]}</span><div>${value}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     const actionButton = (command,id,label) => `<button type="button" class="shop-button alt" data-gestao-action="${command}" data-id="${esc(id)}">${label}</button>`;
     const newButton = (command,label) => `<button type="button" class="shop-button" data-gestao-action="${command}">${label}</button>`;
@@ -181,6 +195,7 @@
     }
     function showStructure() {
       $('gestao-title').textContent = titles[active][0];
+      menuToggle.querySelector('strong').textContent = titles[active][0];
       $('gestao-subtitle').textContent = titles[active][1];
       const orderView = orderViews.includes(active);
       const sectionId = orderView ? 'list' : targetOf[active] || active;
@@ -226,6 +241,7 @@
     function reset() {
       role = '';
       active = 'overview';
+      toggleMenu(false);
       epoch++;
       finance = null;
       stockItems = [];
@@ -285,7 +301,12 @@
     panel.addEventListener('click', async event => {
       const nav = event.target.closest('[data-gestao-tab]');
       if (nav) {
+        const closeMobileMenu = sidebar.contains(nav) && menuToggle.getAttribute('aria-expanded') === 'true';
         openTab(nav.dataset.gestaoTab, nav.dataset.pending === 'true');
+        if (closeMobileMenu) {
+          toggleMenu(false);
+          menuToggle.focus({ preventScroll: true });
+        }
         header.querySelector('details').open = false;
         return;
       }

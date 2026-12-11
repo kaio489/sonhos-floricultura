@@ -1,4 +1,4 @@
-  async function makeWebP(file) {
+  async function prepareProductPhoto(file) {
     if (file.size > 40_000_000) throw new Error('Selecione uma foto de até 40 MB.');
     let source;
     let objectURL;
@@ -20,7 +20,9 @@
       const width = source.naturalWidth || source.width;
       const height = source.naturalHeight || source.height;
       const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d');
+      canvas.width = canvas.height = 1;
+      const format = canvas.toDataURL('image/webp').startsWith('data:image/webp;base64,') ? 'webp' : 'jpeg';
+      const context = canvas.getContext('2d', { alpha: format === 'webp' });
       if (!context || !width || !height) throw new Error('Não foi possível preparar esta foto.');
       const maxEncodedLength = 330_000; // Inclui Base64 e cabe no limite de 480.024 caracteres do catálogo.
       for (const maxSide of [1200, 1000, 820, 640, 480, 360]) {
@@ -28,12 +30,14 @@
         canvas.width = Math.max(1, Math.round(width * scale));
         canvas.height = Math.max(1, Math.round(height * scale));
         context.imageSmoothingQuality = 'high';
+        if (format === 'jpeg') {
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
         context.drawImage(source, 0, 0, canvas.width, canvas.height);
         for (const quality of [0.84, 0.72, 0.60, 0.48]) {
-          const encoded = canvas.toDataURL('image/webp', quality);
-          if (!encoded.startsWith('data:image/webp;base64,')) {
-            throw new Error('Este navegador não consegue converter fotos em WebP. Abra o painel no Chrome ou Edge atualizado.');
-          }
+          const encoded = canvas.toDataURL('image/' + format, quality);
+          if (!encoded.startsWith('data:image/' + format + ';base64,')) continue;
           if (encoded.length <= maxEncodedLength) return encoded;
         }
       }
@@ -43,3 +47,27 @@
       if (objectURL) URL.revokeObjectURL(objectURL);
     }
   }
+
+  let selectedPhotoURL;
+  function releaseSelectedPhoto() {
+    if (selectedPhotoURL) URL.revokeObjectURL(selectedPhotoURL);
+    selectedPhotoURL = undefined;
+  }
+  function showSelectedPhoto() {
+    const file = productForm.elements.photo.files[0];
+    if (!file) return;
+    releaseSelectedPhoto();
+    showFieldStatus('product-status', 'Foto selecionada. Toque em Salvar produto para enviar.');
+    const nextURL = URL.createObjectURL(file);
+    selectedPhotoURL = nextURL;
+    const preview = $('product-preview');
+    const image = new Image();
+    image.onload = () => {
+      if (selectedPhotoURL !== nextURL) return;
+      preview.src = nextURL;
+      preview.hidden = false;
+    };
+    image.src = nextURL;
+  }
+  productForm.elements.photo.addEventListener('change', showSelectedPhoto);
+  productDialog.addEventListener('close', releaseSelectedPhoto);

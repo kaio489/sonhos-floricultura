@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { fileURLToPath } from 'node:url';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 pg.types.setTypeParser(1082, value => value);
@@ -18,7 +19,16 @@ let pool;
 const db = () => {
   if (!process.env.SUPABASE_DB_URL) fail(503, 'Configure SUPABASE_DB_URL na Vercel para ativar o painel e os pedidos.', 'shop_setup');
   if (!pool) {
-    pool = new pg.Pool({ connectionString: process.env.SUPABASE_DB_URL, max: 2, connectionTimeoutMillis: 4500, idleTimeoutMillis: 9000 });
+    const connection = new URL(process.env.SUPABASE_DB_URL);
+    if (connection.hostname.endsWith('.pooler.supabase.com') &&
+        connection.searchParams.get('sslmode') === 'verify-full' &&
+        !connection.searchParams.has('sslrootcert')) {
+      const certificate = fileURLToPath(new URL('./supabase-ca.crt', import.meta.url));
+      connection.searchParams.set('sslrootcert', certificate);
+    }
+    pool = new pg.Pool({
+      connectionString: connection.href, max: 2, connectionTimeoutMillis: 4500, idleTimeoutMillis: 9000
+    });
     pool.on('error', error => console.error('Idle database connection interrupted', error.code || error.name));
   }
   return pool;

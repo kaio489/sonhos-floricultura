@@ -3,7 +3,8 @@
   "cleanUrls": true,
   "functions": {
     "api/shop.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "server/supabase-ca.crt"
     }
   },
   "headers": [

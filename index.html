@@ -2170,7 +2170,7 @@ html[data-screen="pedidos"] { background: #f5f1ed; }
         <a href="https://www.instagram.com/sonhosfloriculturaedecoracao/" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-instagram"/></svg>Instagram</a>
       </nav>
     </div>
-    <div class="footer__bottom"><p>© Sonhos Floricultura</p><a class="shop-footer-orders" href="/painel">Painel de gerenciamento</a></div>
+    <div class="footer__bottom"><p>© Sonhos Floricultura</p><a class="shop-footer-orders" href="?tela=painel">Painel de gerenciamento</a></div>
   </div>
 </footer>
 
@@ -2190,12 +2190,13 @@ html[data-screen="pedidos"] { background: #f5f1ed; }
 <script>
 const sonhosConnection = {"key": "sb_publishable_xnjUrX9mrHX3N7ePCVlA9w_QKrWOPSE", "url": "https://lwlqlrgohbkyigltjlkh.supabase.co"};
 
-async function sonhosRequest(kind, payload = {}) {
-  const response = await fetch(sonhosConnection.url + '/rest/v1/rpc/sonhos_natal_' + kind, {
+async function fetchPublicCatalog() {
+  const response = await fetch(sonhosConnection.url + '/rest/v1/rpc/sonhos_natal_catalogo', {
     method: 'POST',
     headers: { apikey: sonhosConnection.key, 'Content-Type': 'application/json' },
     cache: 'no-store',
-    body: JSON.stringify(kind === 'editor' ? { p: payload } : {})
+    signal: AbortSignal.timeout(12000),
+    body: '{}'
   });
   if (!response.ok) throw new Error('Não foi possível acessar o Supabase. Tente novamente.');
   const result = await response.json();
@@ -2273,6 +2274,22 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   let catalogState = 'loading', catalogNotice = '', catalogComplete = false, retrying = false;
   let activeLoad = 0;
   let lastCatalog;
+  let catalogMode = location.protocol === 'file:' ? 'whatsapp' : 'loading';
+  let serverCatalogLoaded = false;
+
+  async function readCatalog() {
+    if (location.protocol === 'file:') return { result: await fetchPublicCatalog(), mode: 'whatsapp' };
+    try {
+      const result = await window.SonhosShop.request('catalog');
+      if (!Array.isArray(result.products)) throw new Error('Resposta do catálogo inválida.');
+      return { result, mode: 'server' };
+    } catch (error) {
+      // After the store API has loaded, keep its last confirmed list during an outage.
+      // The legacy public feed does not have the panel's archive information.
+      if (serverCatalogLoaded || (error.status !== 404 && error.code !== 'shop_setup')) throw error;
+      return { result: await fetchPublicCatalog(), mode: 'whatsapp' };
+    }
+  }
   function applyInfo(info) {
     if (!info) return;
     window.SF_INFO = info;
@@ -2296,15 +2313,17 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   async function loadProducts() {
     const ticket = ++activeLoad;
     try {
-      const result = location.protocol === 'file:' ? await sonhosRequest('catalogo') :
-        await window.SonhosShop.request('catalog');
+      const { result, mode } = await readCatalog();
       if (ticket !== activeLoad) return;
       if (!Array.isArray(result.products)) throw new Error('Catálogo indisponível');
-      const updated = JSON.stringify([result.products, result.categories, result.info]);
-      if (updated === lastCatalog && !catalogNotice) return;
+      const updated = JSON.stringify([result.products, result.categories, result.info, mode]);
+      const notice = mode === 'whatsapp' && location.protocol !== 'file:' ? 'Pedidos e disponibilidade confirmados pelo WhatsApp.' : '';
+      if (updated === lastCatalog && catalogNotice === notice) return;
       lastCatalog = updated;
+      catalogMode = mode;
+      serverCatalogLoaded ||= mode === 'server';
       catalogState = 'ready';
-      catalogNotice = '';
+      catalogNotice = notice;
       catalogComplete = true;
       window.SF_CATS = result.categories || [];
       applyInfo(result.info);
@@ -2605,7 +2624,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
   window.SF = {
     CFG, $, $$, esc, BRL, plainName, waLink,
     getProduct: (id) => products.find((p) => p.id === id), listProducts: () => products, top: [], refresh: () => { renderChips(); renderGrid(); },
-    getProducts: () => products.slice(),
+    getProducts: () => products.slice(), catalogMode: () => catalogMode,
     setRows, store, sstore
   };
 
@@ -2653,8 +2672,10 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
       cache: 'no-store', signal: AbortSignal.timeout(22000),
       ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(result.error || (response.status === 404 ? 'API indisponível nesta publicação. Confira se o projeto completo foi importado.' : 'Serviço indisponível. Tente novamente.')), { status: response.status });
+    const result = await response.json().catch(() => null);
+    const missing = response.status === 404 || (response.ok && !result && (response.headers.get('Content-Type') || '').includes('text/html'));
+    if (missing) throw Object.assign(new Error('A API do painel não está nesta publicação. Envie ao GitHub o conteúdo completo do ZIP, incluindo api/ e vercel.json.'), { status: 404 });
+    if (!response.ok || !result) throw Object.assign(new Error(result?.error || 'Serviço indisponível. Tente novamente.'), { status: response.status, code: result?.code });
     return result;
   }
   function trackingLink({ id, access }) {
@@ -3010,7 +3031,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
       await online.ready;
       if (!dlg.open || S.step !== 'data') return;
       if (!syncCart()) { S.step = 'cart'; rCart(); err('O catálogo mudou. Confira os itens e os preços antes de continuar.'); return; }
-      if (!online.config().enabled || cart.some(item => !(item.price > 0))) { S.step = 'pay'; rPay(); return; }
+      if (SF.catalogMode() !== 'server' || !online.config().enabled || cart.some(item => !(item.price > 0))) { S.step = 'pay'; rPay(); return; }
       onlineSummary = await shop.request('quote', quotePayload());
       onlineRef = online.access();
       S.step = 'pay';
@@ -3156,7 +3177,7 @@ const sonhosPhoto = url => natalPhotos.get(url) ?? url;
     try {
       if (!syncCart()) { S.step = 'cart'; rCart(); err('O catálogo mudou. Confira os itens e os preços antes de continuar.'); return; }
       let message = orderMessage();
-      if (location.protocol !== 'file:') {
+      if (SF.catalogMode() === 'server') {
         whatsappRef ??= online.access();
         const order = await shop.request('start-whatsapp', {
           ...quotePayload(), ...whatsappRef, customer: S.f, date: S.f.deliveryDate,

@@ -4,6 +4,8 @@ const target = '.site-build';
 cpSync('public', target, { recursive: true });
 const path = target + '/index.html';
 let html = readFileSync(path, 'utf8');
+// An exported index.html already contains the styles and scripts assembled below.
+if (html.includes('window.SonhosManagement =') && html.includes('id="variant-editor"')) process.exit(0);
 function edit(original, next) {
   if (!html.includes(original)) throw new Error('Trecho do painel não encontrado: ' + original.slice(0, 80));
   html = html.replace(original, next);

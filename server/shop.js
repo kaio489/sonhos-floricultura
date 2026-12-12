@@ -160,17 +160,17 @@ async function quote(body, online = true, allowManual = false) {
   if (online) await requireCheckout();
   if (!['pickup', 'delivery'].includes(body.mode) || !Array.isArray(body.items) ||
       !body.items.length || body.items.length > 30) fail(400, 'Confira os itens e a forma de recebimento.');
-  const quantities = new Map();
-  for (const item of body.items) {
-    const id = text(item?.id, 200);
-    const qty = item?.qty;
-    if (!id || quantities.has(id) || !Number.isInteger(qty) || qty < 1 || qty > 20) fail(400, 'Quantidade de produto inválida.');
-    quantities.set(id, qty);
-  }
+  const lines = new Set();
   const catalog = await publishedCatalog();
-  if (!Array.isArray(catalog.products)) fail(503, 'Não foi possível verificar os preços do catálogo.');
-  const byId = new Map(catalog.products.filter(product => product.loja === 'sonhos').map(product => [String(product.id), product]));
-  const items = Array.from(quantities, ([id, qty]) => {
+  const byId = new Map(catalog.products.map(product => [String(product.id), product]));
+  const items = body.items.map(item => {
+    const id = text(item?.id, 200);
+    const variantId = item?.variantId || '';
+    const qty = item?.qty;
+    const key = JSON.stringify([id, variantId]);
+    if (!id || (variantId && (typeof variantId !== 'string' || !uuid.test(variantId))) ||
+        lines.has(key) || !Number.isInteger(qty) || qty < 1 || qty > 20) fail(400, 'Confira o item e a quantidade.');
+    lines.add(key);
     const product = byId.get(id);
     if (!product || product.active === false || product.available === false) {
       fail(409, 'Um item do carrinho não está mais disponível. Atualize o catálogo.');
@@ -178,7 +178,12 @@ async function quote(body, online = true, allowManual = false) {
     const price = product.price == null || product.price === '' ? null : money(product.price);
     if (price !== null && (!Number.isSafeInteger(price) || price < 0)) fail(409, 'Um produto está com preço inválido.');
     if (online && !(price > 0)) fail(409, 'Este item precisa ser confirmado pela equipe.');
-    return { id, qty, name: product.name, unitCents: price };
+    const variant = product.variants.find(option => option.id === variantId);
+    if ((product.variants.length || variantId) && !variant?.available) {
+      fail(409, 'Escolha uma opção disponível para ' + product.name + '. Atualize o carrinho se necessário.');
+    }
+    return { id, qty, name: product.name, unitCents: price,
+      ...(variant ? { variantId: variant.id, variantName: variant.name } : {}) };
   });
   const subtotal = items.reduce((sum, item) => sum + item.unitCents * item.qty, 0);
   if (subtotal > 9999999) fail(400, 'O valor do pedido excede o limite do checkout.');
@@ -249,7 +254,8 @@ async function createOrder(body, channel = 'online', admin = null) {
   if (existing.rows.length) return publicOrder(existing.rows[0]);
 
   validateDate(body.date);
-  if (!['manha', 'tarde'].includes(body.period) || !['pix', 'card'].includes(body.method)) {
+  const methods = isOnline ? ['pix', 'card'] : ['cash', 'pix', 'card'];
+  if (!['manha', 'tarde'].includes(body.period) || !methods.includes(body.method)) {
     fail(400, 'Confira o período e a forma de pagamento.');
   }
   const amounts = await quote(body, isOnline, channel === 'manual');
@@ -350,6 +356,7 @@ function buildPayment(order, form) {
 async function pay(body) {
   const settings = await requireCheckout();
   const order = await loadOrder(body);
+  if (order.payment_method === 'cash') fail(409, 'O pagamento em dinheiro é confirmado pela equipe.');
   if (order.channel !== 'online' || order.archived_at) fail(409, 'Este pedido não recebe cobrança online.');
   if (order.payment_id || !['awaiting', 'processing'].includes(order.payment_status)) return publicOrder(order);
   const payment = buildPayment(order, body.form || {});
@@ -559,7 +566,7 @@ async function transition(body, admin) {
 }
 
 const operations = management({ query, transaction, fail, mode, publishedCatalog });
-const writeActions = new Set([...managementActions,'products', 'save-product', 'archive-product', 'save-info', 'start-whatsapp', 'create-manual', 'edit-order', 'archive-order', 'mark-paid', 'delete-zone', 'quote', 'start', 'pay', 'track', 'login', 'logout', 'dashboard', 'history', 'transition', 'seen', 'zones', 'save-zone', 'payment-settings', 'save-payment-settings', 'check-payment-settings', 'webhook']);
+const writeActions = new Set(['save-variant', 'delete-variant', ...managementActions,'products', 'save-product', 'archive-product', 'save-info', 'start-whatsapp', 'create-manual', 'edit-order', 'archive-order', 'mark-paid', 'delete-zone', 'quote', 'start', 'pay', 'track', 'login', 'logout', 'dashboard', 'history', 'transition', 'seen', 'zones', 'save-zone', 'payment-settings', 'save-payment-settings', 'check-payment-settings', 'webhook']);
 function readBody(req, max = 20000) {
   const size = Number(req.headers['content-length'] || 0);
   if (size > max) fail(413, 'Os dados enviados excedem o tamanho permitido.');
@@ -578,6 +585,15 @@ export default async function handler(req, res) {
   try {
     const url = new URL(req.url, 'http://local.invalid');
     const action = url.searchParams.get('action');
+    if (action === 'variant-image' && req.method === 'GET') {
+      const id = url.searchParams.get('id') || '';
+      if (!uuid.test(id)) fail(404, 'Foto não encontrada.');
+      const { rows: [variant] } = await query(`select photo,version from ${schema}.product_variants where id=$1`, [id]);
+      if (!variant?.photo) fail(404, 'Foto não encontrada.');
+      res.setHeader('Content-Type', 'image/webp');
+      res.setHeader('Cache-Control', url.searchParams.get('v') === String(variant.version) ? 'public, max-age=3600' : 'no-store');
+      return res.status(200).end(Buffer.from(variant.photo.split(',')[1], 'base64'));
+    }
     if (action === 'info' && req.method === 'GET') return res.status(200).json({ info: await storeInfo() });
     if (action === 'catalog' && req.method === 'GET') {
       db(); // The static storefront uses the public Supabase feed until shop setup is complete.
@@ -594,10 +610,12 @@ export default async function handler(req, res) {
     if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)) {
       fail(403, 'Origem da solicitação inválida.');
     }
-    if (action === 'save-product') {
+    if (action === 'save-product' || action === 'save-variant') {
       const admin = await requireAdmin(req);
       if (admin.role !== 'owner') fail(403, 'Sua função não permite editar o catálogo.');
-      return res.status(200).json(await saveProduct(readBody(req, 490000), admin));
+      const data = readBody(req, 490000);
+      const result = action === 'save-product' ? await saveProduct(data, admin) : await saveVariant(data);
+      return res.status(200).json(result);
     }
     const body = readBody(req);
     switch (action) {
@@ -617,6 +635,7 @@ export default async function handler(req, res) {
         setCookie(res, '', 0);
         return res.status(200).json({ ok: true });
       case 'products': return res.status(200).json(await listProducts(admin));
+      case 'delete-variant': return res.status(200).json(await deleteVariant(body));
       case 'archive-product': return res.status(200).json(await archiveProduct(body, admin));
       case 'save-info': return res.status(200).json(await saveInfo(body));
       case 'create-manual': return res.status(200).json(await createOrder(body, 'manual', admin));
@@ -700,11 +719,27 @@ async function archiveIds() {
   return new Set(rows.map(row => row.product_id));
 }
 
+async function attachVariants(products) {
+  if (!products.length) return [];
+  const { rows } = await query(`select id,product_id,name,available,version,(photo is not null) as has_photo
+    from ${schema}.product_variants where product_id=any($1::text[]) order by created_at,id`, [products.map(product => String(product.id))]);
+  const variantsByProduct = new Map();
+  for (const row of rows) {
+    if (!variantsByProduct.has(row.product_id)) variantsByProduct.set(row.product_id, []);
+    variantsByProduct.get(row.product_id).push(variantRecord(row));
+  }
+  return products.map(product => ({ ...product, variants: variantsByProduct.get(String(product.id)) || [] }));
+}
+function variantRecord(row) {
+  return { id: row.id, name: row.name, available: row.available, version: row.version,
+    image: row.has_photo ? '/api/shop?action=variant-image&id=' + row.id + '&v=' + row.version : '' };
+}
 async function publishedCatalog() {
   const [catalog, removed] = await Promise.all([supabase('catalogo'), archiveIds()]);
   if (!Array.isArray(catalog.products)) fail(503, 'Não foi possível carregar o catálogo.');
-  return { categories: catalog.categories, products: catalog.products.filter(
-    product => product.loja === 'sonhos' && product.active !== false && !removed.has(String(product.id))) };
+  const products = catalog.products.filter(
+    product => product.loja === 'sonhos' && product.active !== false && !removed.has(String(product.id)));
+  return { categories: catalog.categories, products: await attachVariants(products) };
 }
 
 async function editorRequest(admin, payload) {
@@ -720,7 +755,8 @@ async function editorRequest(admin, payload) {
 async function listProducts(admin) {
   const [catalog, removed] = await Promise.all([editorRequest(admin, { action: 'list' }), archiveIds()]);
   if (!Array.isArray(catalog.products)) fail(503, 'Não foi possível carregar o catálogo.');
-  return { ...catalog, products: catalog.products.map(product => ({ ...product, archived: removed.has(String(product.id)) })) };
+  const products = catalog.products.map(product => ({ ...product, archived: removed.has(String(product.id)) }));
+  return { ...catalog, products: await attachVariants(products) };
 }
 
 async function catalogPhoto(value) {
@@ -765,7 +801,46 @@ async function saveProduct(body, admin) {
   const archived = id ? (await archiveIds()).has(id) : false;
   const result = await editorRequest(admin, { action: 'save', id, version: body.version, photo, product });
   if (!result?.product?.id) fail(503, 'Não foi possível confirmar a gravação do produto.');
-  return { product: { ...result.product, archived } };
+  const [productWithVariants] = await attachVariants([{ ...result.product, archived }]);
+  return { product: productWithVariants };
+}
+
+async function saveVariant(body) {
+  const productId = text(body.productId, 80);
+  const name = text(body.name, 70);
+  const variantId = body.id || '';
+  if (!/^[a-z0-9-]{1,80}$/i.test(productId) || !name || typeof body.available !== 'boolean' ||
+      (variantId && (!uuid.test(variantId) || !Number.isInteger(body.version)))) fail(400, 'Confira os dados da variação.');
+  const photo = await catalogPhoto(body.photo ?? null);
+  try {
+    const saved = await transaction(async client => {
+      if (variantId) {
+        const { rows: [row] } = await client.query(`update ${schema}.product_variants
+          set name=$3, photo=case when $6 then null else coalesce($4,photo) end, available=$5, version=version+1
+          where id=$1 and product_id=$2 and version=$7 returning id,name,available,version,(photo is not null) as has_photo`,
+          [variantId,productId,name,photo,body.available,body.removePhoto === true && !photo,body.version]);
+        if (!row) fail(409, 'A opção foi alterada. Reabra o produto para atualizar.');
+        return row;
+      }
+      await client.query('select pg_advisory_xact_lock(hashtext($1))', ['sonhos_variants:' + productId]);
+      const { rows: [row] } = await client.query(`insert into ${schema}.product_variants (product_id,name,photo,available)
+        select $1,$2,$3,$4 where (select count(*) from ${schema}.product_variants where product_id=$1)<20
+        returning id,name,available,version,(photo is not null) as has_photo`, [productId,name,photo,body.available]);
+      if (!row) fail(400, 'Use até 20 opções por produto.');
+      return row;
+    });
+    return { variant: variantRecord(saved) };
+  } catch (error) {
+    if (error.code === '23505') fail(409, 'O produto já tem uma opção com esse nome.');
+    throw error;
+  }
+}
+
+async function deleteVariant(body) {
+  if (!uuid.test(body.id) || !Number.isInteger(body.version)) fail(400, 'Opção inválida.');
+  const result = await query(`delete from ${schema}.product_variants where id=$1 and version=$2`, [body.id,body.version]);
+  if (!result.rowCount) fail(409, 'A opção foi alterada. Reabra o produto para atualizar.');
+  return { ok: true };
 }
 
 async function archiveProduct(body, admin) {
